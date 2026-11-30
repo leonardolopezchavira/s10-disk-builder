@@ -46,7 +46,7 @@ button:disabled{opacity:.4;cursor:default}
 .slot .kv>span:nth-child(odd){color:var(--dim);font-size:12px}
 .pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;background:#2c313b;color:var(--dim)}
 .pill.ok{background:#1f3a29;color:var(--ok)} .pill.warn{background:#3a341f;color:var(--warn)} .pill.bad{background:#3a1f1f;color:var(--bad)}
-#kbd{width:100%;height:120px;display:block;background:#101216;border-radius:6px;cursor:pointer;touch-action:none}
+#kbd{width:100%;height:150px;display:block;background:#101216;border-radius:6px;cursor:pointer;touch-action:none}
 .disks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
 .disk{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
 .disk b{font-size:13px}
@@ -97,9 +97,9 @@ table.insp th{color:var(--dim);font-weight:600}
     <div><label>Split 3 (top of C)</label><br><select id="sp2"></select></div>
     <div><label>&nbsp;</label><br><button id="autoSplit">Auto splits</button></div>
     <div class="sp"></div>
-    <div class="note">Play: click keys, or computer keys <span class="mono">A W S E D F T G Y H U J K</span> · <span class="mono">Z/X</span> octave · octave <span id="octLbl" class="mono"></span></div>
+    <div class="note">Drag the handles in the coloured bar to move splits · Play: click keys, or computer keys <span class="mono">A W S E D F T G Y H U J K</span> · <span class="mono">Z/X</span> octave · octave <span id="octLbl" class="mono"></span></div>
   </div>
-  <canvas id="kbd" width="1200" height="120"></canvas>
+  <canvas id="kbd" width="1200" height="150"></canvas>
   <div class="hint" id="zoneInfo"></div>
 </section>
 
@@ -544,27 +544,73 @@ function zoneOf(note) {        // -> slot index that sounds for this key
   return ord[Math.min(z, ord.length - 1)];
 }
 const isBlack = n => [1, 3, 6, 8, 10].includes(n % 12);
-let kbdGeom = [];
-function drawKbd(active = new Set()) {
+const KBAR = 30;               // zone bar height (drag split handles here)
+let kbdGeom = [], dragSplit = null, hoverSplit = null;
+function keyCenter(n) { const k = kbdGeom.find(g => g.n === n); return k ? k.x + k.w / 2 : null; }
+function boundaryX(sp) {       // x between key `sp` (top of lower zone) and key `sp + 1`
+  const a = keyCenter(sp), b = keyCenter(sp + 1);
+  if (a == null && b == null) return null; if (a == null) return 0; if (b == null) return $("kbd").width;
+  return (a + b) / 2;
+}
+function activeSplits() { const n = bankOrder().length; return n < 2 ? [] : [0, 1, 2].filter(k => k < n - 1); }
+function drawKbd(active = held) {
   const cv = $("kbd"), g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  const KH = H - KBAR, Y0 = KBAR;
   const whites = []; for (let n = KLO; n <= KHI; n++) if (!isBlack(n)) whites.push(n);
   const ww = W / whites.length; kbdGeom = []; const ord = bankOrder();
-  const zcol = n => { const si = zoneOf(n); if (si < 0) return null; return ZONE_COL[ord.length > 1 ? ord.indexOf(si) : 0]; };
-  whites.forEach((n, k) => { const x = k * ww; kbdGeom.push({ n, x, w: ww, y: 0, h: H, black: false });
-    g.fillStyle = active.has(n) ? "#fff" : "#d9dce2"; g.fillRect(x + 1, 0, ww - 2, H);
-    const c = zcol(n); if (c) { g.fillStyle = c; g.fillRect(x + 1, H - 16, ww - 2, 16); }
-    if (n % 12 === 0) { g.fillStyle = "#333"; g.font = "11px sans-serif"; g.fillText(noteName(n), x + 3, H - 20); }
-    if (n < 36 || n > 84) { g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(x + 1, 0, ww - 2, H - 16); } });
-  whites.forEach((n, k) => { if (n + 1 <= KHI && isBlack(n + 1)) { const x = (k + 1) * ww - ww * 0.32, w = ww * 0.64, h = H * 0.6;
-    kbdGeom.push({ n: n + 1, x, w, y: 0, h, black: true });
-    g.fillStyle = active.has(n + 1) ? "#666" : "#1a1c20"; g.fillRect(x, 0, w, h);
-    const c = zcol(n + 1); if (c) { g.fillStyle = c; g.fillRect(x, h - 6, w, 6); } } });
+  const zoneIdx = n => { const si = zoneOf(n); return si < 0 ? -1 : (ord.length > 1 ? ord.indexOf(si) : 0); };
+  whites.forEach((n, k) => { const x = k * ww; kbdGeom.push({ n, x, w: ww, y: Y0, h: KH, black: false });
+    g.fillStyle = active.has(n) ? "#fff" : "#d9dce2"; g.fillRect(x + 1, Y0, ww - 2, KH);
+    const z = zoneIdx(n); if (z >= 0) { g.fillStyle = ZONE_COL[z]; g.fillRect(x + 1, H - 14, ww - 2, 14); }
+    if (n % 12 === 0) { g.fillStyle = "#333"; g.font = "11px sans-serif"; g.fillText(noteName(n), x + 3, H - 18); }
+    if (n < 36 || n > 84) { g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(x + 1, Y0, ww - 2, KH - 14); } });
+  whites.forEach((n, k) => { if (n + 1 <= KHI && isBlack(n + 1)) { const x = (k + 1) * ww - ww * 0.32, w = ww * 0.64, h = KH * 0.6;
+    kbdGeom.push({ n: n + 1, x, w, y: Y0, h, black: true });
+    g.fillStyle = active.has(n + 1) ? "#666" : "#1a1c20"; g.fillRect(x, Y0, w, h);
+    const z = zoneIdx(n + 1); if (z >= 0) { g.fillStyle = ZONE_COL[z]; g.fillRect(x, Y0 + h - 5, w, 5); } } });
   // root markers
-  ord.forEach((si, z) => { const r = slots[si].root; const kg = kbdGeom.find(k => k.n === r); if (!kg) return;
-    g.fillStyle = "#111"; g.beginPath(); g.arc(kg.x + kg.w / 2, kg.black ? kg.h - 14 : H - 30, 4, 0, 7); g.fill(); });
+  ord.forEach(si => { const r = slots[si].root; const kg = kbdGeom.find(k => k.n === r); if (!kg) return;
+    g.fillStyle = "#111"; g.beginPath(); g.arc(kg.x + kg.w / 2, kg.black ? Y0 + kg.h - 12 : H - 26, 4, 0, 7); g.fill(); });
+  // zone bar
+  g.fillStyle = "#101216"; g.fillRect(0, 0, W, KBAR);
+  if (ord.length) {
+    const sp = getSplits(), act = activeSplits();
+    const edges = [0, ...act.map(k => boundaryX(sp[k]) ?? W), W];
+    for (let z = 0; z < edges.length - 1; z++) {
+      const x0 = edges[z], x1 = edges[z + 1]; if (x1 - x0 < 1) continue;
+      g.fillStyle = ZONE_COL[ord.length > 1 ? z : 0]; g.globalAlpha = 0.85; g.fillRect(x0 + 1, 3, x1 - x0 - 2, KBAR - 6); g.globalAlpha = 1;
+      const s = slots[ord[Math.min(z, ord.length - 1)]];
+      const label = (ord.length > 1 ? "ABCD"[z] + " · " : "") + noteName(s.root);
+      g.fillStyle = "#111"; g.font = "bold 12px sans-serif"; const tw = g.measureText(label).width;
+      if (x1 - x0 > tw + 8) g.fillText(label, (x0 + x1) / 2 - tw / 2, KBAR / 2 + 4);
+    }
+    act.forEach(k => { const x = boundaryX(sp[k]); if (x == null) return; const hot = dragSplit === k || hoverSplit === k;
+      g.fillStyle = hot ? "#fff" : "#e6e8ec"; g.fillRect(x - (hot ? 3 : 2), 0, hot ? 6 : 4, KBAR);
+      g.strokeStyle = hot ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.45)"; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(x, KBAR); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
+      for (const dy of [-5, 0, 5]) { g.fillStyle = "#333"; g.fillRect(x - 1, KBAR / 2 + dy - 1, 2, 2); }
+      if (hot) { const t = `split ${k + 1}: ${noteName(sp[k])} | ${noteName(sp[k] + 1)}`; g.font = "bold 12px sans-serif";
+        const tw = g.measureText(t).width + 12, bx = Math.min(W - tw - 2, Math.max(2, x - tw / 2));
+        g.fillStyle = "rgba(0,0,0,0.85)"; g.fillRect(bx, KBAR + 4, tw, 20); g.fillStyle = "#fff"; g.fillText(t, bx + 6, KBAR + 18); } });
+  }
 }
-function keyAt(ev) { const cv = $("kbd"), r = cv.getBoundingClientRect(); const x = (ev.clientX - r.left) * cv.width / r.width, y = (ev.clientY - r.top) * cv.height / r.height;
-  const hit = kbdGeom.filter(k => k.black).find(k => x >= k.x && x < k.x + k.w && y < k.h) || kbdGeom.filter(k => !k.black).find(k => x >= k.x && x < k.x + k.w); return hit ? hit.n : null; }
+function canvasXY(ev) { const cv = $("kbd"), r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) * cv.width / r.width, y: (ev.clientY - r.top) * cv.height / r.height }; }
+function keyAt(ev) { const { x, y } = canvasXY(ev); if (y < KBAR) return null;
+  const hit = kbdGeom.filter(k => k.black).find(k => x >= k.x && x < k.x + k.w && y < k.y + k.h) || kbdGeom.filter(k => !k.black).find(k => x >= k.x && x < k.x + k.w); return hit ? hit.n : null; }
+function splitHandleAt(ev) {   // nearest active split handle: anywhere in the bar (within 40 px), or within 6 px of its line
+  const { x, y } = canvasXY(ev), sp = getSplits(); let best = null, bd = 1e9;
+  for (const k of activeSplits()) { const bx = boundaryX(sp[k]); if (bx == null) continue; const d = Math.abs(bx - x); if (d < bd) { bd = d; best = k; } }
+  if (best == null) return null;
+  return (y < KBAR && bd < 40) || bd < 6 ? best : null;
+}
+function moveSplitTo(k, ev) {  // snap to the key boundary nearest the pointer, keep splits ascending
+  const { x } = canvasXY(ev), sp = getSplits(), act = activeSplits();
+  const lo = k > 0 ? sp[k - 1] + 1 : KLO, hi = act.includes(k + 1) ? sp[k + 1] - 1 : KHI - 1;
+  let best = sp[k], bd = 1e9;
+  for (let n = lo; n <= hi; n++) { const bx = boundaryX(n); if (bx == null) continue; const d = Math.abs(bx - x); if (d < bd) { bd = d; best = n; } }
+  if (best !== sp[k]) { sp[k] = best; setSplits(sp); clearDisks(); }
+  drawKbd();
+}
 
 /* =====================================================================
    PREVIEW ENGINE — plays the converted 12-bit data at S-10 rate
@@ -689,9 +735,17 @@ function wire() {
   document.body.ondragover = e => e.preventDefault();
   document.body.ondrop = e => { if (e.target.closest(".slot")) return; e.preventDefault(); addFiles([...e.dataTransfer.files]); renderSlots(); };
   const kbd = $("kbd"); let down = null;
-  kbd.onpointerdown = e => { const n = keyAt(e); if (n != null) { down = n; noteOn(n); kbd.setPointerCapture(e.pointerId); } };
-  kbd.onpointermove = e => { if (down == null) return; const n = keyAt(e); if (n != null && n !== down) { noteOff(down); down = n; noteOn(n); } };
-  kbd.onpointerup = () => { if (down != null) noteOff(down); down = null; };
+  kbd.onpointerdown = e => {
+    const h = splitHandleAt(e);
+    if (h != null) { dragSplit = h; kbd.setPointerCapture(e.pointerId); kbd.style.cursor = "ew-resize"; moveSplitTo(h, e); return; }
+    const n = keyAt(e); if (n != null) { down = n; noteOn(n); kbd.setPointerCapture(e.pointerId); } };
+  kbd.onpointermove = e => {
+    if (dragSplit != null) { moveSplitTo(dragSplit, e); return; }
+    if (down == null) { const h = splitHandleAt(e); kbd.style.cursor = h != null ? "ew-resize" : (canvasXY(e).y < KBAR ? "default" : "pointer");
+      if (h !== hoverSplit) { hoverSplit = h; drawKbd(); } return; }
+    const n = keyAt(e); if (n != null && n !== down) { noteOff(down); down = n; noteOn(n); } };
+  kbd.onpointerup = () => { if (dragSplit != null) { dragSplit = null; drawKbd(); return; } if (down != null) noteOff(down); down = null; };
+  kbd.onpointerleave = () => { if (hoverSplit != null && dragSplit == null) { hoverSplit = null; drawKbd(); } };
   const octLbl = () => $("octLbl").textContent = "C" + octave; octLbl();
   window.onkeydown = e => { if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.repeat) return;
     if (e.key === "z") { octave = Math.max(1, octave - 1); octLbl(); return; } if (e.key === "x") { octave = Math.min(7, octave + 1); octLbl(); return; }
