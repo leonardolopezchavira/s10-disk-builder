@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<!--
+  S-10 Disk Builder: WAV samples -> Roland S-10 Quick Disk images (.qd) for the Gotek.
+  Copyright (C) 2026 Leonardo Lopez Chavira and contributors.
+  This program is free software: you can redistribute it and/or modify it under the terms of the
+  GNU General Public License as published by the Free Software Foundation, either version 3 of the
+  License, or (at your option) any later version. See LICENSE.
+  The .qd container/MFM layer follows the HxC QuickDisk Toolkit (C) Jean-Francois Del Nero (GPL v2+).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>S-10 Disk Builder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#14161b; --panel:#1c1f26; --panel2:#23272f; --line:#2f343e; --text:#e6e8ec; --dim:#9aa1ad;
+  --accent:#e8743b; --accent2:#3fb6a8; --ok:#5ccf7a; --warn:#e8c33b; --bad:#e85a5a;
+  --zA:#e8743b; --zB:#3fb6a8; --zC:#8f7be8; --zD:#d9c24a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{padding:18px 24px 10px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;letter-spacing:.5px}
+header .sub{color:var(--dim)}
+main{padding:16px 24px 60px;max-width:1280px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 16px}
+section h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);font-weight:600}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+label{color:var(--dim);font-size:12px}
+input[type=text],select,input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+input[type=number]{width:72px}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 11px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.slot{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;position:relative;min-height:150px}
+.slot.drag{border-color:var(--accent)}
+.slot .tag{position:absolute;top:8px;right:10px;font-weight:700;font-size:13px;padding:1px 7px;border-radius:4px;color:#111}
+.slot .empty{color:var(--dim);text-align:center;padding:38px 8px;border:1px dashed var(--line);border-radius:6px;cursor:pointer}
+.slot .fname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.slot canvas{width:100%;height:84px;background:#101216;border-radius:5px;display:block;margin:6px 0;cursor:pointer}
+.slot .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:center;margin-top:4px}
+.slot .kv>span:nth-child(odd){color:var(--dim);font-size:12px}
+.pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;background:#2c313b;color:var(--dim)}
+.pill.ok{background:#1f3a29;color:var(--ok)} .pill.warn{background:#3a341f;color:var(--warn)} .pill.bad{background:#3a1f1f;color:var(--bad)}
+#kbd{width:100%;height:120px;display:block;background:#101216;border-radius:6px;cursor:pointer;touch-action:none}
+.disks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
+.disk{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
+.disk b{font-size:13px}
+.note{color:var(--dim);font-size:12px}
+.hint{color:var(--dim);font-size:12px;margin-top:6px}
+table.insp{border-collapse:collapse;width:100%;margin-top:8px}
+table.insp td,table.insp th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;font-size:12px}
+table.insp th{color:var(--dim);font-weight:600}
+.small{font-size:12px}
+.sp{flex:1}
+#log{max-height:120px;overflow:auto;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>S-10 Disk Builder</h1>
+  <span class="sub">Up to 4 samples → Roland S-10 Quick Disk images (.qd) for the Gotek</span>
+</header>
+<main>
+
+<section>
+  <h2>1 · Sound settings</h2>
+  <div class="row">
+    <div><label>Name (9 chars)</label><br><input type="text" id="name" maxlength="9" value="MYSOUND" style="width:120px;text-transform:uppercase"></div>
+    <div><label>Sample rate</label><br>
+      <select id="rate"><option value="30000">30 kHz · 1.09 s per bank</option><option value="15000">15 kHz · 2.18 s per bank</option></select></div>
+    <div><label>&nbsp;</label><br><label><input type="checkbox" id="trim" checked> Trim leading silence</label></div>
+    <div><label>&nbsp;</label><br><label><input type="checkbox" id="norm" checked> Normalize</label></div>
+    <div><label>&nbsp;</label><br><label><input type="checkbox" id="dither"> Dither to 12-bit</label></div>
+    <div><label>Crossfade at loop (ms)</label><br><input type="number" id="xfade" value="0" min="0" max="200" step="1"></div>
+    <div class="sp"></div>
+    <div><label>&nbsp;</label><br><button id="addFiles" class="primary">Add samples…</button>
+      <input type="file" id="fileIn" accept=".wav,.wave,.aif,.aiff,audio/*" multiple hidden></div>
+  </div>
+  <div class="hint">Drop WAV files onto the slots below. 1 sample → one disk (Bank A). 2–4 samples → a 4-disk A/B/C/D split set (unused zones get copies). Samples are sorted low to high by root key.</div>
+</section>
+
+<section>
+  <h2>2 · Samples</h2>
+  <div class="slots" id="slots"></div>
+</section>
+
+<section>
+  <h2>3 · Keyboard &amp; split points</h2>
+  <div class="row" id="splitRow">
+    <div><label>Split 1 (top of A)</label><br><select id="sp0"></select></div>
+    <div><label>Split 2 (top of B)</label><br><select id="sp1"></select></div>
+    <div><label>Split 3 (top of C)</label><br><select id="sp2"></select></div>
+    <div><label>&nbsp;</label><br><button id="autoSplit">Auto splits</button></div>
+    <div class="sp"></div>
+    <div class="note">Play: click keys, or computer keys <span class="mono">A W S E D F T G Y H U J K</span> · <span class="mono">Z/X</span> octave · octave <span id="octLbl" class="mono"></span></div>
+  </div>
+  <canvas id="kbd" width="1200" height="120"></canvas>
+  <div class="hint" id="zoneInfo"></div>
+</section>
+
+<section>
+  <h2>4 · Build disks</h2>
+  <div class="row">
+    <button id="build" class="primary">Build .qd disks</button>
+    <label><input type="checkbox" id="indexed"> Gotek indexed names (DSKA0000.QD …) starting at</label>
+    <input type="number" id="idxStart" value="0" min="0" max="9999">
+    <div class="sp"></div>
+    <button id="dlAll" disabled>Download all (.zip)</button>
+  </div>
+  <div class="disks" id="disks"></div>
+</section>
+
+<section>
+  <h2>Inspect existing .qd disks</h2>
+  <div class="row"><button id="inspBtn">Open .qd files…</button><input type="file" id="inspIn" accept=".qd,.QD" multiple hidden>
+  <span class="note">Reads any S-10 disk image: name, bank, structure, rate, root, loop, splits. Click ▶ to hear it.</span></div>
+  <div id="insp"></div>
+</section>
+
+<div id="log" class="mono"></div>
+</main>
+
+<script>
+const TEMPLATES_GZ_B64 = {
+  single: "H4sIANXzDGsC/+3YMW7bMBQGYKHtBTJ06UhIg7XlDi0gaysh3snWKJhDV8EEIu1FT9L7VIETwM2QIUub5PveIIIUfhDEm15VVd+/Vrxbn6rqx5eP1XJbVd9+ffAe78wNAAAAAAAAAAAAAAAAAAAAAMC/kwAAAAAA+I/9HkN+Us10GPJd2xz/2v1s8AsAAAAAkF7t4LfbDmJqUgohhj42sQ8pbuuY6z7l4bruM3KX+oe4XM9j3CKnMU4xn+tQhjK88GpbeBwNn7n2c+7KkzrW45CamGMq06l96MK4m87r+fD47fOwvwQs6722Xy/Crl1Od9sipqV7rBLivt8iy3ye630Jx1C6rZ2HrSWPp2fauYzT9s9pHV7Zo+ZDt9Y7zQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcLH0sZ27cl03AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG/UHxP4NoMAIAMA",
+  A: "H4sIANXzDGsC/+3YMW7bMBQGYCLNBTJ06UhIQOutd2gBWVsI8U6xRsMcugohYGsvcpLcJ3LioE6GDl3aNN/3BhKU8IMg3vRCCNffAu/WZQg/Pn0Ih68hfL+78B7vzBUAAAAAAAAAAAAAAAAAAAAAwN+TAQAAAAD4h92PsbyqdnszlP2q3bw4/WjwCwAAAACQ3+zgt1s+pNzmHGOKfWpTH3Na9qk0fS7DeR0zSpf7U1xppjEtkdsxbVO5bWId6vCHV1vC02j4zLmfU1df1aYZh9ymElNNZfWrew7zfk6ntS/D+un8MB+t+sdlTrF+Lrv9cZcP3XPVmNb9Elmn26lZ17iJtVvaeVjCNrvftHMdt8s/u3l4Y49abrq5+aK5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABO4ryaunpeVwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/qQfGKtE3ACADAA==",
+  B: "H4sIANXzDGsC/+3YMU7jQBQG4NHCBShoKEd2Qbq9w67kuGPkuVPiMsoUtBEjEfeIk3AfHMJKhIKCZpfl+15hz3j0yxq96oUQbn4Fvq3zEG6vzsL+Zwi/H3+4j2/mAgAAAAAAAAAAAAAAAAAAAADg78kAAAAAAPzDnsZY3lW7WQ3lftGuT3YvDX4BAAAAAPKXHfx284eU25xjTLFPbepjTvN7Kk2fy/C2Dhmly/1rXGl2Y5ojN2PapHLXxDrU4ZO/Noen0fCZtx52XX1X62YccptK7Gsqi/zSu4fu2U/TlF6ffRmWx4DDapoW/XQUrxf77f3LyX33p2pMy36OrLu7XbOscR1rN7fzMIettx+0cx0385ntNHyxSy2rbmquNRcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwNFy7NrandQFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwH/qGakMmx0AIAMA",
+  C: "H4sIANXzDGsC/+3YMY7UMBQGYAu4wBY0lFZS7HTcAaRsOqz4TjspR+OCNhpLk/SIk3AfvJpFDFtQ0MCy3/eKWHb0y7Je9UIInz4EXqw3IXx+9zqs70P4+PWV93hhbgAAAAAAAAAAAAAAAAAAAAAA/p4MAAAAAMA/7Nscy5PqD/dTOe/6/S+7bw1+AQAAAADysx38Du0g5T7nGFMcU5/GmFNbp9KNuUzX9ZBRhjw+xpVumVOLPMzpkMqpi3Wq0x9erYWn2fCZa1+WoT6pfTdPuU8lxprK7mf3rNt5S4/f1r/9ZX/dHuzG7SLe7tbjuS1SXocfVWO6G1tkXU5Ld1fjPtahtfPUwvbH37RznQ/tn+M2PbNHLffD1t1qLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAi3U+bctQr+sGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D/1Hbl27hgAIAMA",
+  D: "H4sIANXzDGsC/+3YPW7UQBgG4BHkAiloKEd2ke24A0iOO0bjO8UuVzsFrZWRsu4jTsJ9mM2PtKSgoIGQ5/kK/+q1NXqrCSF8/Rx4sy5C+PbxfTh+CuHL93fW4425BAAAAAAAAAAAAAAAAAAAAAD4eyYAAAAAAP5hP5ZYXky/v8nlbtfPv9z9YOMXAAAAAGB6tRu/Q3uQpn6aYkxxTH0a45TaeSrdOJV8PqeMMkzjU1zp1iW1yP2S9qncdrHmmv/w11p4Wmw+c+5+HeqLmbslT30qcVdT2eeH7p7ac9y2LT0dW3/7x4DT1Zl4tTse7h7ePA7PU2O6HltkXW/X7rrGOdah1Tm3sPnwmzrXpX2+HLb8yha13Axbd6VcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACP5rjldajncwkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwn/oJV2RF6QAgAwA="
+};
+
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   QD LAYER — FlashFloppy/HxC .qd container, MFM, Roland S-10 blocks
+   (spec: "Phase 0 Findings – S-10 QD Format Spec" v1.0)
+   ===================================================================== */
+const REV = new Uint8Array(256);
+for (let i = 0; i < 256; i++) { let r = 0; for (let k = 0; k < 8; k++) r |= ((i >> k) & 1) << (7 - k); REV[i] = r; }
+const SYNC_BYTES = [0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x44,0x91];
+const SYNC_BITS = (() => { const a = []; for (const b of SYNC_BYTES) for (let k = 7; k >= 0; k--) a.push((b >> k) & 1); return Uint8Array.from(a); })();
+const BLK_LEN = [7 + 4, 7 + 0x46, 7 + 0xC0A6];   // decoded bytes incl. 7 sync bytes, A5 ... CRC
+const NSAMP = 32768, MAX_END = 32763;
+
+function trackInfo(img) { const dv = new DataView(img.buffer, img.byteOffset, img.byteLength); return { off: dv.getUint32(0x200, true), len: dv.getUint32(0x204, true) }; }
+function cellsOf(img) {
+  const { off, len } = trackInfo(img); const c = new Uint8Array(len * 8);
+  for (let i = 0; i < len; i++) { const b = REV[img[off + i]]; const j = i * 8;
+    c[j]=b>>7&1;c[j+1]=b>>6&1;c[j+2]=b>>5&1;c[j+3]=b>>4&1;c[j+4]=b>>3&1;c[j+5]=b>>2&1;c[j+6]=b>>1&1;c[j+7]=b&1; }
+  return c;
+}
+function packCells(cells, img) {
+  const { off, len } = trackInfo(img);
+  for (let i = 0; i < len; i++) { let b = 0; const j = i * 8; for (let k = 0; k < 8; k++) b = (b << 1) | cells[j + k]; img[off + i] = REV[b]; }
+}
+function findSyncs(c) {
+  const p = SYNC_BITS, n = p.length, out = [];
+  for (let i = 0; i <= c.length - n; i++) {
+    if (c[i] !== p[0]) continue;
+    let k = 1; while (k < n && c[i + k] === p[k]) k++;
+    if (k === n) { out.push(i); i += 256; }
+  }
+  return out;
+}
+function mfmDecode(c, start, nbytes) {
+  const out = new Uint8Array(nbytes);
+  for (let j = 0; j < nbytes; j++) { let v = 0; const base = start + j * 16;
+    for (let k = 0; k < 8; k++) { const p = base + k * 2; v = (v << 1) | ((c[p] === 0 && c[p + 1] === 1) ? 1 : 0); }
+    out[j] = REV[v]; }
+  return out;
+}
+function crc16(bytes) {
+  let crc = 0;
+  for (let i = 0; i < bytes.length; i++) { crc ^= REV[bytes[i]] << 8;
+    for (let k = 0; k < 8; k++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x8005) & 0xFFFF : (crc << 1) & 0xFFFF; }
+  return crc;
+}
+function withCrc(payload) { const c = crc16(payload); const out = new Uint8Array(7 + payload.length + 2);
+  out.fill(0x16, 0, 7); out.set(payload, 7); out[7 + payload.length] = REV[c >> 8]; out[8 + payload.length] = REV[c & 0xFF]; return out; }
+function mfmEncode(data, prevBit) {
+  const cells = new Uint8Array(data.length * 16); let prev = prevBit, p = 0;
+  for (let j = 0; j < data.length; j++) { const b = data[j];
+    for (let k = 0; k < 8; k++) { const bit = (b >> k) & 1;      // LSB first on the wire
+      if (bit) { cells[p + 1] = 1; } else if (!prev) { cells[p] = 1; }
+      prev = bit; p += 2; } }
+  return cells;
+}
+function writeBlocks(img, blocks) {               // blocks: {1: Uint8Array, 2: Uint8Array}
+  const cells = cellsOf(img), syncs = findSyncs(cells);
+  if (syncs.length < 3) throw new Error("template has no S-10 blocks");
+  for (const [bi, data] of Object.entries(blocks)) {
+    const s = syncs[+bi], enc = mfmEncode(data, cells[s - 1]);
+    cells.set(enc, s); const e = s + enc.length;
+    cells[e] = (cells[e + 1] === 0 && enc[enc.length - 1] === 0) ? 1 : 0;
+  }
+  packCells(cells, img); return img;
+}
+function readDisk(img) {
+  const cells = cellsOf(img), syncs = findSyncs(cells);
+  if (syncs.length < 3) return { ok: false, err: "no S-10 blocks found" };
+  const b = syncs.slice(0, 3).map((s, i) => mfmDecode(cells, s, BLK_LEN[i]));
+  const crcOk = b.map((x, i) => crc16(x.subarray(7, BLK_LEN[i])) === 0);
+  const name = String.fromCharCode(...b[1].subarray(12, 21));
+  const h = b[2].subarray(7, 7 + 0xA4);
+  const w16 = o => (h[o] << 8) | h[o + 1];
+  const smp = unpackSamples(b[2].subarray(0xAB, 0xAB + NSAMP * 3 / 2));
+  return { ok: crcOk.every(Boolean), crcOk, name, blk2: b[1].subarray(7, 7 + 0x44), hdr: h,
+    bank: h[4] >> 4, structure: h[4] & 15, rate15: !!(h[5] & 1), loopMode: h[5] >> 6, root: h[6],
+    ST: w16(8), LP: w16(10), END: w16(12), ALP: w16(14), AEN: w16(16), splits: [h[0x1E], h[0x1F], h[0x20]], samples: smp };
+}
+function packSamples(q) {     // q: Int16Array of 32768 12-bit values
+  const t = new Uint8Array(NSAMP * 3 / 2);
+  for (let i = 0, j = 0; i < NSAMP; i += 2, j += 3) { const a = q[i] & 0xFFF, b = q[i + 1] & 0xFFF;
+    t[j] = a >> 4; t[j + 1] = ((a & 15) << 4) | (b & 15); t[j + 2] = b >> 4; }
+  return t;
+}
+function unpackSamples(t) {
+  const v = new Int16Array(NSAMP);
+  for (let i = 0, j = 0; i < NSAMP; i += 2, j += 3) {
+    let a = (t[j] << 4) | (t[j + 1] >> 4), b = (t[j + 2] << 4) | (t[j + 1] & 15);
+    v[i] = a >= 2048 ? a - 4096 : a; v[i + 1] = b >= 2048 ? b - 4096 : b; }
+  return v;
+}
+async function gunzipB64(b64) {
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+const TEMPLATES = {};
+async function loadTemplates() {
+  for (const [k, v] of Object.entries(TEMPLATES_GZ_B64)) {
+    const img = await gunzipB64(v); const d = readDisk(img);
+    if (!d.ok) throw new Error("template " + k + " failed CRC");
+    TEMPLATES[k] = { img, disk: d };
+  }
+}
+/* Build one disk image. p: {tpl, name, q(Int16Array), root, loop, S, E, rate15, splits} */
+function buildDisk(p) {
+  const T = TEMPLATES[p.tpl]; const img = new Uint8Array(T.img);
+  const b2 = new Uint8Array(T.disk.blk2); const nm = sanitizeName(p.name).padEnd(9, " ");
+  for (let i = 0; i < 9; i++) b2[5 + i] = nm.charCodeAt(i);
+  const h = new Uint8Array(T.disk.hdr);
+  const put = (o, v) => { h[o] = (v >> 8) & 0xFF; h[o + 1] = v & 0xFF; };
+  const base = ((h[8] << 8) | h[9]) & 0x8000;
+  if (p.tpl === "single") h[4] = 0x00;
+  h[5] = (h[5] & 0x3E) | (p.loop ? 0x40 : 0) | (p.rate15 ? 1 : 0);
+  h[6] = p.root & 0x7F;
+  const E = Math.min(p.E, MAX_END);
+  const LP = p.loop ? Math.max(1, E - p.S) : Math.min(0x0E4B, E);
+  put(0x08, base); put(0x0A, LP); put(0x0C, base + E); put(0x0E, LP); put(0x10, base + E);
+  if (p.splits) { h[0x1E] = p.splits[0]; h[0x1F] = p.splits[1]; h[0x20] = p.splits[2]; }
+  const blk3 = new Uint8Array(0xA4 + NSAMP * 3 / 2); blk3.set(h, 0); blk3.set(packSamples(p.q), 0xA4);
+  writeBlocks(img, { 1: withCrc(b2), 2: withCrc(blk3) });
+  return img;
+}
+function sanitizeName(s) { return (s || "").toUpperCase().replace(/[^A-Z0-9 \-_.#+!]/g, " ").slice(0, 9); }
+
+/* =====================================================================
+   AUDIO IN — WAV parser (PCM / float / extensible, smpl chunk)
+   ===================================================================== */
+function parseWav(buf) {
+  const dv = new DataView(buf); const tag = o => String.fromCharCode(dv.getUint8(o), dv.getUint8(o+1), dv.getUint8(o+2), dv.getUint8(o+3));
+  if (buf.byteLength < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
+  let o = 12, fmt = null, data = null, smpl = null;
+  while (o + 8 <= buf.byteLength) {
+    const id = tag(o), sz = dv.getUint32(o + 4, true), b = o + 8;
+    if (id === "fmt ") { let f = dv.getUint16(b, true); const ch = dv.getUint16(b + 2, true), rate = dv.getUint32(b + 4, true), bits = dv.getUint16(b + 14, true);
+      if (f === 0xFFFE && sz >= 26) f = dv.getUint16(b + 24, true); fmt = { f, ch, rate, bits }; }
+    else if (id === "data") data = { b, sz: Math.min(sz, buf.byteLength - b) };
+    else if (id === "smpl" && sz >= 36) { const unity = dv.getUint32(b + 12, true), n = dv.getUint32(b + 28, true); const loops = [];
+      for (let i = 0; i < n && b + 36 + i * 24 + 24 <= buf.byteLength; i++) { const L = b + 36 + i * 24; loops.push({ start: dv.getUint32(L + 8, true), end: dv.getUint32(L + 12, true) }); }
+      smpl = { unity, loops }; }
+    o = b + sz + (sz & 1);
+  }
+  if (!fmt || !data) return null;
+  const bps = fmt.bits / 8, frames = Math.floor(data.sz / (bps * fmt.ch)), x = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) { let s = 0;
+    for (let c = 0; c < fmt.ch; c++) { const p = data.b + (i * fmt.ch + c) * bps; let v;
+      if (fmt.f === 3) v = bps === 4 ? dv.getFloat32(p, true) : dv.getFloat64(p, true);
+      else if (bps === 1) v = (dv.getUint8(p) - 128) / 128;
+      else if (bps === 2) v = dv.getInt16(p, true) / 32768;
+      else if (bps === 3) { let t = dv.getUint8(p) | (dv.getUint8(p+1) << 8) | (dv.getInt8(p+2) << 16); v = t / 8388608; }
+      else v = dv.getInt32(p, true) / 2147483648;
+      s += v; }
+    x[i] = s / fmt.ch; }
+  return { rate: fmt.rate, data: x, smpl };
+}
+async function decodeAny(file) {
+  const buf = await file.arrayBuffer();
+  const w = parseWav(buf); if (w) return w;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const ab = await ctx.decodeAudioData(buf.slice(0)); const x = new Float32Array(ab.length);
+  for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / ab.numberOfChannels; }
+  ctx.close(); return { rate: ab.sampleRate, data: x, smpl: null };
+}
+
+/* =====================================================================
+   DSP — resampling (Kaiser-windowed sinc), pitch (YIN), loops
+   ===================================================================== */
+function besselI0(x) { let s = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / (2 * k)) ** 2; s += t; if (t < 1e-12 * s) break; } return s; }
+function resample(x, inRate, outRate, maxOut) {
+  if (inRate === outRate) return x.slice(0, Math.min(x.length, maxOut));
+  const ratio = outRate / inRate, scale = Math.min(1, ratio), fc = 0.5 * scale * 0.92;
+  const H = Math.ceil(16 / scale), beta = 8, i0b = besselI0(beta);
+  const n = Math.min(maxOut, Math.floor(x.length * ratio)); const y = new Float32Array(n);
+  for (let m = 0; m < n; m++) { const t = m / ratio, i0 = Math.floor(t); let acc = 0;
+    for (let k = i0 - H + 1; k <= i0 + H; k++) { if (k < 0 || k >= x.length) continue;
+      const d = t - k, u = d / H; if (u <= -1 || u >= 1) continue;
+      const a = 2 * fc * d; const sinc = a === 0 ? 1 : Math.sin(Math.PI * a) / (Math.PI * a);
+      acc += x[k] * 2 * fc * sinc * besselI0(beta * Math.sqrt(1 - u * u)) / i0b; }
+    y[m] = acc; }
+  return y;
+}
+function yinFrame(x, off, W, rate, fmin, fmax) {
+  const tmax = Math.min(Math.floor(rate / fmin), Math.floor(W / 2)), tmin = Math.max(2, Math.floor(rate / fmax));
+  const d = new Float32Array(tmax + 1);
+  for (let tau = 1; tau <= tmax; tau++) { let s = 0; for (let i = 0; i < W - tmax; i++) { const v = x[off + i] - x[off + i + tau]; s += v * v; } d[tau] = s; }
+  let run = 0; const cm = new Float32Array(tmax + 1); cm[0] = 1;
+  for (let tau = 1; tau <= tmax; tau++) { run += d[tau]; cm[tau] = d[tau] * tau / (run || 1); }
+  let tau = -1;
+  for (let t = tmin; t <= tmax; t++) { if (cm[t] < 0.12) { while (t + 1 <= tmax && cm[t + 1] < cm[t]) t++; tau = t; break; } }
+  if (tau < 0) { let best = 1e9; for (let t = tmin; t <= tmax; t++) if (cm[t] < best) { best = cm[t]; tau = t; } if (best > 0.35) return null; }
+  if (tau > 1 && tau < tmax) { const a = cm[tau - 1], b = cm[tau], c = cm[tau + 1]; const den = a - 2 * b + c; if (den) tau += 0.5 * (a - c) / den; }
+  return rate / tau;
+}
+function detectPitch(x, rate) {
+  // analyse up to ~1.2 s after the attack, several frames, median
+  const W = Math.min(4096, Math.floor(rate * 0.09) * 2);
+  let peak = 0, pi = 0; for (let i = 0; i < Math.min(x.length, rate); i++) if (Math.abs(x[i]) > peak) { peak = Math.abs(x[i]); pi = i; }
+  const start = Math.min(x.length - W - 1, pi + Math.floor(rate * 0.05)), stop = Math.min(x.length - W - 1, start + Math.floor(rate * 1.2));
+  if (start < 0) return null;
+  const est = []; for (let k = 0; k < 7; k++) { const off = Math.floor(start + (stop - start) * k / 6); const f = yinFrame(x, off, W, rate, 30, 2000); if (f) est.push(f); }
+  if (!est.length) return null; est.sort((a, b) => a - b); return est[Math.floor(est.length / 2)];
+}
+const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const noteName = n => NOTE_NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+function noteFromFilename(name) {
+  const m = name.replace(/\.[^.]+$/, "").match(/(?:^|[^A-Za-z])([A-Ga-g])(#|s|b)?(-?\d)(?!\d)/);
+  if (!m) { const n = name.match(/(?:^|[^0-9])(\d{2,3})(?:[^0-9]|$)/); if (n && +n[1] >= 21 && +n[1] <= 108) return +n[1]; return null; }
+  const pc = { c:0,d:2,e:4,f:5,g:7,a:9,b:11 }[m[1].toLowerCase()] + (m[2] === "#" || m[2] === "s" ? 1 : m[2] === "b" ? -1 : 0);
+  return (parseInt(m[3], 10) + 1) * 12 + pc;
+}
+/* Loop search: candidates on rising zero crossings; ranked by seam mismatch
+   (LoopAuditioneer-style window comparison), lengths steered to whole periods (Loopino-style). */
+function findLoops(y, rate, period) {
+  const N = y.length; if (N < rate * 0.08) return [];
+  let pk = 0, pi = 0; for (let i = 0; i < N; i++) if (Math.abs(y[i]) > pk) { pk = Math.abs(y[i]); pi = i; }
+  const W = period ? Math.max(24, Math.min(400, Math.round(period * 1.5))) : 200;
+  const startMin = Math.max(W + 2, pi + Math.floor(rate * 0.03), Math.floor(N * 0.08));
+  const Emax = Math.min(N - W - 10, MAX_END - 8), Emin = Math.max(startMin + 1, Math.floor(N * 0.45));
+  const minLen = Math.min(Math.max(period ? Math.round(period * 2) : 0, Math.floor(rate * 0.12)), Math.floor((Emax - startMin) * 0.6));
+  const zc = []; for (let i = startMin; i <= Emax; i++) if (y[i - 1] < 0 && y[i] >= 0) zc.push(i);
+  if (zc.length < 2) return [];
+  const pickEven = (arr, n) => arr.length <= n ? arr : Array.from({ length: n }, (_, k) => arr[Math.floor(k * (arr.length - 1) / (n - 1))]);
+  const ends = pickEven(zc.filter(i => i >= Emin), 90), starts = pickEven(zc, 360);
+  const res = [];
+  for (const E of ends) { let eE = 0; for (let w = -W; w <= W; w += 2) eE += y[E + w] * y[E + w]; if (eE < 1e-8) continue;
+    for (const S of starts) { const L = E - S; if (L < minLen) break;
+      let ab = 0, eS = 0;
+      for (let w = -W; w <= W; w += 2) { const a = y[S + w], b = y[E + w]; ab += a * b; eS += a * a; }
+      const corr = ab / Math.sqrt(eS * eE + 1e-12);
+      let score = (1 - corr) + 0.012 * Math.abs(Math.log((eS + 1e-9) / (eE + 1e-9)));
+      if (period) { const k = L / period, frac = Math.abs(k - Math.round(k)); score *= 1 + 0.6 * frac; }
+      score *= 1 + 0.5 * (1 - L / (Emax - startMin));
+      res.push({ S, E, score }); } }
+  res.sort((a, b) => a.score - b.score);
+  const out = [], sep = Math.round(rate * 0.06);
+  for (const r of res) { if (out.every(o => Math.abs(o.E - r.E) > sep || Math.abs((o.E - o.S) - (r.E - r.S)) > sep)) out.push(r); if (out.length >= 6) break; }
+  return out;
+}
+
+/* =====================================================================
+   SLOTS & PIPELINE
+   ===================================================================== */
+const ZONE_COL = ["--zA", "--zB", "--zC", "--zD"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const slots = [null, null, null, null];   // {file, src:{rate,data,smpl}, root, rootSrc, f0, loopOn, cands, ci, S, E, out:{f,q,R}}
+const $ = id => document.getElementById(id);
+const settings = () => ({ R: +$("rate").value, trim: $("trim").checked, norm: $("norm").checked, dither: $("dither").checked, xf: Math.max(0, +$("xfade").value || 0) });
+function log(t) { const d = document.createElement("div"); d.textContent = t; $("log").prepend(d); }
+
+function prepare(slot) {           // source -> float at target rate (pre-loop edits)
+  const st = settings(); let x = slot.src.data, rate = slot.src.rate;
+  let s0 = 0;
+  if (st.trim) { const th = 0.004; while (s0 < x.length && Math.abs(x[s0]) < th) s0++; s0 = Math.max(0, s0 - Math.floor(rate * 0.002)); }
+  const need = Math.ceil((MAX_END + 64) * rate / st.R) + 64;
+  x = x.subarray(s0, Math.min(x.length, s0 + need));
+  let y = resample(x, rate, st.R, MAX_END + 1);
+  if (st.norm) { let pk = 0; for (const v of y) pk = Math.max(pk, Math.abs(v)); if (pk > 1e-6) { const g = 0.98 / pk; y = y.map(v => v * g); } }
+  slot.trimOff = s0; slot.y = y; slot.R = st.R;
+  const p = slot.f0 ? st.R / slot.f0 : null;
+  slot.cands = findLoops(y, st.R, p);
+  // smpl loop from the file, mapped to the new rate, offered first
+  if (slot.src.smpl && slot.src.smpl.loops.length) { const L = slot.src.smpl.loops[0], r = st.R / rate;
+    const S = Math.round((L.start - s0) * r), E = Math.round((L.end - s0) * r);
+    if (S > 0 && E > S && E <= Math.min(y.length - 2, MAX_END)) slot.cands.unshift({ S, E, score: NaN, fromFile: true }); }
+  slot.ci = 0;
+  if (slot.cands.length) { slot.S = slot.cands[0].S; slot.E = slot.cands[0].E; } else { slot.loopOn = false; slot.S = 0; slot.E = Math.min(y.length - 1, MAX_END); }
+  if (slot.loopOn === undefined) slot.loopOn = slot.cands.length > 0;
+  finalize(slot);
+}
+function finalize(slot) {          // apply loop/crossfade/tail, quantize -> q
+  const st = settings(), y = slot.y, f = new Float32Array(NSAMP);
+  const n = Math.min(y.length, MAX_END + 1); f.set(y.subarray(0, n));
+  let E;
+  if (slot.loopOn && slot.E > slot.S) {
+    const S = slot.S; E = Math.min(slot.E, MAX_END - 8);
+    const F = Math.min(Math.round(st.xf * slot.R / 1000), S - 1, E - S - 1);
+    for (let t = 0; t < F; t++) { const a = (t + 1) / F; f[E - F + t] = f[E - F + t] * (1 - a) + y[S - F + t] * a; }
+    for (let t = 0; t <= 8 && E + t < NSAMP; t++) f[E + t] = f[S + t];     // seam identical around S and E
+    for (let i = E + 9; i < NSAMP; i++) f[i] = 0;
+  } else {
+    E = Math.min(n - 1, MAX_END);
+    const fade = Math.min(Math.round(slot.R * 0.02), E);
+    if (y.length >= MAX_END + 1) for (let t = 0; t < fade; t++) f[E - t] *= t / fade;
+    for (let i = E + 1; i < NSAMP; i++) f[i] = 0;
+  }
+  for (let i = MAX_END + 1; i < NSAMP; i++) f[i] = 0;    // last 4 samples zero (S-10 tail quirk)
+  const q = new Int16Array(NSAMP);
+  for (let i = 0; i < NSAMP; i++) { let v = f[i] * 2047; if (st.dither && f[i] !== 0) v += Math.random() - Math.random(); q[i] = Math.max(-2048, Math.min(2047, Math.round(v))); }
+  slot.out = { q, E, S: slot.S };
+  drawSlot(slots.indexOf(slot));
+}
+async function loadIntoSlot(i, file) {
+  try {
+    const src = await decodeAny(file);
+    const slot = { file, src };
+    slot.f0 = detectPitch(src.data, src.rate);
+    const fromName = noteFromFilename(file.name);
+    const fromPitch = slot.f0 ? Math.round(69 + 12 * Math.log2(slot.f0 / 440)) : null;
+    if (src.smpl && src.smpl.unity > 0 && src.smpl.unity < 128) { slot.root = src.smpl.unity; slot.rootSrc = "WAV smpl chunk"; }
+    else if (fromPitch != null && fromName != null && Math.abs(fromPitch - fromName) % 12 === 0) { slot.root = fromPitch; slot.rootSrc = "pitch + filename"; }
+    else if (fromPitch != null) { slot.root = fromPitch; slot.rootSrc = "pitch detection"; }
+    else if (fromName != null) { slot.root = fromName; slot.rootSrc = "filename"; }
+    else { slot.root = 60; slot.rootSrc = "default (set it)"; }
+    slots[i] = slot; prepare(slot); autoSplits(); renderSlots(); drawKbd(); clearDisks();
+    log(`Loaded ${file.name}: ${src.rate} Hz, ${(src.data.length / src.rate).toFixed(2)} s, root ${noteName(slot.root)} (${slot.rootSrc})`);
+  } catch (e) { alert("Could not read " + file.name + ": " + e.message); }
+}
+function addFiles(files) {
+  for (const f of files) { const i = slots.indexOf(null); if (i < 0) { alert("All 4 slots are full."); break; } slots[i] = { pending: true }; loadIntoSlot(i, f); }
+}
+/* Bank order: loaded slots sorted by root, low → high */
+function bankOrder() { return slots.map((s, i) => ({ s, i })).filter(o => o.s && o.s.out).sort((a, b) => a.s.root - b.s.root).map(o => o.i); }
+
+/* ---------- slot UI ---------- */
+function renderSlots() {
+  const wrap = $("slots"); wrap.innerHTML = "";
+  const order = bankOrder();
+  slots.forEach((s, i) => {
+    const el = document.createElement("div"); el.className = "slot"; el.dataset.i = i;
+    el.ondragover = e => { e.preventDefault(); el.classList.add("drag"); };
+    el.ondragleave = () => el.classList.remove("drag");
+    el.ondrop = e => { e.preventDefault(); el.classList.remove("drag"); const f = e.dataTransfer.files[0]; if (f) { slots[i] = { pending: true }; loadIntoSlot(i, f); } };
+    if (!s || s.pending) {
+      el.innerHTML = `<div class="empty">${s && s.pending ? "Loading…" : "Drop a WAV here<br><span class='small'>or click to choose</span>"}</div>`;
+      if (!s) el.querySelector(".empty").onclick = () => { pickFor = i; $("fileIn").click(); };
+      wrap.appendChild(el); return;
+    }
+    const bi = order.indexOf(i), bank = order.length > 1 ? "ABCD"[bi] : "A";
+    const cur = s.cands[s.ci];
+    const candOpts = s.cands.map((c, k) => `<option value="${k}" ${k === s.ci ? "selected" : ""}>${c.fromFile ? "From WAV file" : "#" + (k + 1) + " · match " + Math.max(0, 100 * (1 - c.score)).toFixed(1) + "%"} · ${((c.E - c.S) / s.R * 1000).toFixed(0)} ms</option>`).join("");
+    let rootOpts = ""; for (let n = 24; n <= 108; n++) rootOpts += `<option value="${n}" ${n === s.root ? "selected" : ""}>${noteName(n)} (${n})</option>`;
+    const cents = s.f0 ? Math.round(1200 * Math.log2(s.f0 / (440 * 2 ** ((s.root - 69) / 12)))) : null;
+    el.innerHTML = `
+      <span class="tag" style="background:${ZONE_COL[order.length > 1 ? bi : 0]}">${bank}</span>
+      <div class="fname" title="${s.file.name}">${s.file.name}</div>
+      <div class="small note">${s.src.rate} Hz · ${(s.src.data.length / s.src.rate).toFixed(2)} s${s.y.length > MAX_END ? " · <span style='color:var(--warn)'>trimmed to " + (MAX_END / s.R).toFixed(2) + " s</span>" : ""}</div>
+      <canvas width="560" height="168"></canvas>
+      <div class="kv">
+        <span>Root</span><span><select class="root">${rootOpts}</select> <span class="pill">${s.rootSrc}</span>${s.f0 ? ` <span class="pill ${Math.abs(cents) > 20 ? "warn" : ""}">${s.f0.toFixed(1)} Hz · ${cents >= 0 ? "+" : ""}${cents}¢</span>` : ""}</span>
+        <span>Loop</span><span><label><input type="checkbox" class="loopOn" ${s.loopOn ? "checked" : ""} ${s.cands.length ? "" : "disabled"}> on</label>
+          <select class="cand" ${s.loopOn && s.cands.length ? "" : "disabled"}>${candOpts || "<option>no loop found</option>"}</select></span>
+        <span>Points</span><span class="mono">${s.loopOn ? `start ${s.S} · end ${s.out.E} · len ${s.out.E - s.S}` : `one-shot · end ${s.out.E}`}
+          ${s.loopOn ? `<br><button class="nSm">◀</button> start <button class="nSp">▶</button> &nbsp; <button class="nEm">◀</button> end <button class="nEp">▶</button>` : ""}</span>
+        <span></span><span><button class="play">▶ Play root</button> <button class="del">Remove</button></span>
+      </div>`;
+    el.querySelector(".root").onchange = e => { s.root = +e.target.value; s.rootSrc = "set by you"; autoSplits(); renderSlots(); drawKbd(); clearDisks(); };
+    el.querySelector(".loopOn").onchange = e => { s.loopOn = e.target.checked; finalize(s); renderSlots(); clearDisks(); };
+    const cs = el.querySelector(".cand"); if (cs && s.cands.length) cs.onchange = e => { s.ci = +e.target.value; s.S = s.cands[s.ci].S; s.E = s.cands[s.ci].E; finalize(s); renderSlots(); clearDisks(); playNote(s.root, i, 1.2); };
+    const nudge = (which, dir) => { const y = s.y; let p = which === "S" ? s.S : s.E;
+      do { p += dir; } while (p > 1 && p < y.length - 2 && !(y[p - 1] < 0 && y[p] >= 0));
+      if (which === "S" && p > 0 && p < s.E - 8) s.S = p; if (which === "E" && p > s.S + 8 && p <= MAX_END - 8) s.E = p;
+      finalize(s); renderSlots(); clearDisks(); playNote(s.root, i, 1.0); };
+    [["S", -1, "nSm"], ["S", 1, "nSp"], ["E", -1, "nEm"], ["E", 1, "nEp"]].forEach(([w, d, c]) => { const b = el.querySelector("." + c); if (b) b.onclick = () => nudge(w, d); });
+    el.querySelector(".play").onclick = () => playNote(s.root, i, 1.6);
+    el.querySelector(".del").onclick = () => { slots[i] = null; autoSplits(); renderSlots(); drawKbd(); clearDisks(); };
+    el.querySelector("canvas").onclick = () => playNote(s.root, i, 1.6);
+    wrap.appendChild(el);
+    drawSlot(i, el.querySelector("canvas"));
+  });
+}
+function drawSlot(i, cv) {
+  const s = slots[i]; if (!s || !s.out) return;
+  cv = cv || document.querySelector(`.slot[data-i="${i}"] canvas`); if (!cv) return;
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, q = s.out.q, n = Math.max(s.out.E + 10, 100);
+  g.clearRect(0, 0, W, H);
+  const col = ZONE_COL[Math.max(0, bankOrder().indexOf(i))] || ZONE_COL[0];
+  if (s.loopOn) { g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(s.S / n * W, 0, (s.out.E - s.S) / n * W, H); }
+  g.strokeStyle = col; g.beginPath();
+  for (let x = 0; x < W; x++) { const a = Math.floor(x / W * n), b = Math.floor((x + 1) / W * n); let mn = 0, mx = 0;
+    for (let k = a; k < b; k++) { mn = Math.min(mn, q[k]); mx = Math.max(mx, q[k]); }
+    g.moveTo(x + .5, H / 2 - mx / 2048 * H / 2); g.lineTo(x + .5, H / 2 - mn / 2048 * H / 2 + 1); }
+  g.stroke();
+  if (s.loopOn) { g.strokeStyle = "#fff"; g.setLineDash([4, 3]);
+    for (const p of [s.S, s.out.E]) { g.beginPath(); g.moveTo(p / n * W, 0); g.lineTo(p / n * W, H); g.stroke(); } g.setLineDash([]); }
+}
+
+/* =====================================================================
+   SPLITS & KEYBOARD
+   ===================================================================== */
+const KLO = 24, KHI = 96;    // display range C1..C7 (S-10 keys are C2..C6)
+function fillSplitSelects() {
+  for (let k = 0; k < 3; k++) { const sel = $("sp" + k); sel.innerHTML = "";
+    for (let n = 24; n <= 108; n++) sel.insertAdjacentHTML("beforeend", `<option value="${n}">${noteName(n)} (${n})</option>`);
+    sel.onchange = () => { fixSplits(k); drawKbd(); clearDisks(); }; }
+}
+function getSplits() { return [0, 1, 2].map(k => +$("sp" + k).value); }
+function setSplits(a) { a.forEach((v, k) => $("sp" + k).value = String(Math.max(24, Math.min(108, v)))); }
+function fixSplits(changed) { const a = getSplits(); for (let k = 1; k < 3; k++) if (a[k] <= a[k - 1]) a[k] = a[k - 1] + 1; setSplits(a); }
+function autoSplits() {
+  const ord = bankOrder(); const roots = ord.map(i => slots[i].root);
+  if (roots.length < 2) { setSplits([47, 59, 71]); updateSplitUI(); return; }
+  const a = [];
+  for (let k = 0; k < 3; k++) { if (k + 1 < roots.length) a.push(Math.floor((roots[k] + roots[k + 1]) / 2)); else a.push(103 - (2 - k)); }   // unused zones parked at the top (G7)
+  setSplits(a); fixSplits(); updateSplitUI();
+}
+function updateSplitUI() {
+  const n = bankOrder().length;
+  for (let k = 0; k < 3; k++) $("sp" + k).disabled = n < 2 || k >= n - 1;
+  $("autoSplit").disabled = n < 2;
+  const info = n === 0 ? "Load samples to begin." : n === 1 ? "1 sample: one disk (Bank A), played across the whole keyboard." :
+    `${n} samples: 4-disk A/B/C/D split set.` + (n < 4 ? ` ${n === 3 ? "Bank D is a copy" : "Banks C and D are copies"} of bank ${"ABCD"[n - 1]}, and the unused split points sit at the top (G7).` : "");
+  $("zoneInfo").textContent = info;
+}
+function zoneOf(note) {        // -> slot index that sounds for this key
+  const ord = bankOrder(); if (!ord.length) return -1; if (ord.length === 1) return ord[0];
+  const sp = getSplits(); let z = 0; while (z < 3 && note > sp[z]) z++;
+  return ord[Math.min(z, ord.length - 1)];
+}
+const isBlack = n => [1, 3, 6, 8, 10].includes(n % 12);
+let kbdGeom = [];
+function drawKbd(active = new Set()) {
+  const cv = $("kbd"), g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  const whites = []; for (let n = KLO; n <= KHI; n++) if (!isBlack(n)) whites.push(n);
+  const ww = W / whites.length; kbdGeom = []; const ord = bankOrder();
+  const zcol = n => { const si = zoneOf(n); if (si < 0) return null; return ZONE_COL[ord.length > 1 ? ord.indexOf(si) : 0]; };
+  whites.forEach((n, k) => { const x = k * ww; kbdGeom.push({ n, x, w: ww, y: 0, h: H, black: false });
+    g.fillStyle = active.has(n) ? "#fff" : "#d9dce2"; g.fillRect(x + 1, 0, ww - 2, H);
+    const c = zcol(n); if (c) { g.fillStyle = c; g.fillRect(x + 1, H - 16, ww - 2, 16); }
+    if (n % 12 === 0) { g.fillStyle = "#333"; g.font = "11px sans-serif"; g.fillText(noteName(n), x + 3, H - 20); }
+    if (n < 36 || n > 84) { g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(x + 1, 0, ww - 2, H - 16); } });
+  whites.forEach((n, k) => { if (n + 1 <= KHI && isBlack(n + 1)) { const x = (k + 1) * ww - ww * 0.32, w = ww * 0.64, h = H * 0.6;
+    kbdGeom.push({ n: n + 1, x, w, y: 0, h, black: true });
+    g.fillStyle = active.has(n + 1) ? "#666" : "#1a1c20"; g.fillRect(x, 0, w, h);
+    const c = zcol(n + 1); if (c) { g.fillStyle = c; g.fillRect(x, h - 6, w, 6); } } });
+  // root markers
+  ord.forEach((si, z) => { const r = slots[si].root; const kg = kbdGeom.find(k => k.n === r); if (!kg) return;
+    g.fillStyle = "#111"; g.beginPath(); g.arc(kg.x + kg.w / 2, kg.black ? kg.h - 14 : H - 30, 4, 0, 7); g.fill(); });
+}
+function keyAt(ev) { const cv = $("kbd"), r = cv.getBoundingClientRect(); const x = (ev.clientX - r.left) * cv.width / r.width, y = (ev.clientY - r.top) * cv.height / r.height;
+  const hit = kbdGeom.filter(k => k.black).find(k => x >= k.x && x < k.x + k.w && y < k.h) || kbdGeom.filter(k => !k.black).find(k => x >= k.x && x < k.x + k.w); return hit ? hit.n : null; }
+
+/* =====================================================================
+   PREVIEW ENGINE — plays the converted 12-bit data at S-10 rate
+   ===================================================================== */
+let actx = null; const voices = new Map(); const held = new Set();
+function ctx() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); return actx; }
+function bufferFor(s) {
+  if (s._buf && s._bufQ === s.out.q) return s._buf;
+  const c = ctx(), b = c.createBuffer(1, NSAMP, s.R), d = b.getChannelData(0);
+  for (let i = 0; i < NSAMP; i++) d[i] = s.out.q[i] / 2048; s._buf = b; s._bufQ = s.out.q; return b;
+}
+function startVoice(note, si) {
+  const s = slots[si]; if (!s || !s.out) return null; const c = ctx();
+  const src = c.createBufferSource(); src.buffer = bufferFor(s);
+  src.playbackRate.value = 2 ** ((note - s.root) / 12);
+  if (s.loopOn) { src.loop = true; src.loopStart = s.S / s.R; src.loopEnd = s.out.E / s.R; }
+  const gn = c.createGain(); gn.gain.value = 0.6; src.connect(gn).connect(c.destination);
+  src.start(); return { src, gn };
+}
+function stopVoice(v) { if (!v) return; const c = ctx(), t = c.currentTime; v.gn.gain.setTargetAtTime(0, t, 0.06); v.src.stop(t + 0.4); }
+function noteOn(note) { const si = zoneOf(note); if (si < 0) return; noteOff(note); voices.set(note, startVoice(note, si)); held.add(note); drawKbd(held); }
+function noteOff(note) { stopVoice(voices.get(note)); voices.delete(note); held.delete(note); drawKbd(held); }
+function playNote(note, si, dur) { const v = startVoice(note, si); if (v) setTimeout(() => stopVoice(v), dur * 1000); }
+function playDisk(d) { const c = ctx(), R = d.rate15 ? 15000 : 30000, b = c.createBuffer(1, NSAMP, R), x = b.getChannelData(0);
+  for (let i = 0; i < NSAMP; i++) x[i] = d.samples[i] / 2048;
+  const src = c.createBufferSource(); src.buffer = b; const g = c.createGain(); g.gain.value = 0.6;
+  const st = d.ST & 0x7FFF, en = d.END & 0x7FFF;
+  if (d.loopMode) { src.loop = true; src.loopStart = (en - d.LP) / R; src.loopEnd = en / R; }
+  src.connect(g).connect(c.destination); src.start(0, st / R); setTimeout(() => { g.gain.setTargetAtTime(0, c.currentTime, 0.05); src.stop(c.currentTime + 0.3); }, 2200); }
+
+/* =====================================================================
+   BUILD & EXPORT
+   ===================================================================== */
+let built = [];
+function clearDisks() { built = []; $("disks").innerHTML = ""; $("dlAll").disabled = true; }
+function buildAll() {
+  const ord = bankOrder(); if (!ord.length) { alert("Load at least one sample."); return; }
+  const name = sanitizeName($("name").value || "SOUND"); const rate15 = +$("rate").value === 15000;
+  const jobs = [];
+  if (ord.length === 1) { const s = slots[ord[0]]; jobs.push({ bank: "A", s, tpl: "single", splits: null }); }
+  else { const sp = getSplits(); for (let b = 0; b < 4; b++) jobs.push({ bank: "ABCD"[b], s: slots[ord[Math.min(b, ord.length - 1)]], tpl: "ABCD"[b], splits: sp }); }
+  built = [];
+  const idx = $("indexed").checked, i0 = Math.max(0, +$("idxStart").value || 0);
+  jobs.forEach((j, k) => {
+    const img = buildDisk({ tpl: j.tpl, name, q: j.s.out.q, root: j.s.root, loop: j.s.loopOn, S: j.s.S, E: j.s.out.E, rate15, splits: j.splits });
+    const chk = readDisk(img);
+    const sameAudio = chk.samples.every((v, i) => v === j.s.out.q[i]);
+    const ok = chk.ok && sameAudio && chk.name.trim() === name.trim() && chk.root === j.s.root;
+    const fname = idx ? `DSKA${String(i0 + k).padStart(4, "0")}.QD` : `${name.trim().replace(/\s+/g, "_") || "SOUND"}_${j.bank}.qd`;
+    built.push({ fname, img, chk, ok, bank: j.bank, src: j.s.file.name });
+  });
+  renderDisks(); $("dlAll").disabled = !built.length;
+  log(`Built ${built.length} disk(s) for "${name}"` + (built.every(b => b.ok) ? " — all self-checks passed" : " — SELF-CHECK FAILED"));
+}
+function renderDisks() {
+  const w = $("disks"); w.innerHTML = "";
+  built.forEach(b => { const d = b.chk; const el = document.createElement("div"); el.className = "disk";
+    el.innerHTML = `<b>${b.fname}</b> <span class="pill ${b.ok ? "ok" : "bad"}">${b.ok ? "verified" : "check failed"}</span>
+      <div class="note">Bank ${b.bank} · ${b.src}</div>
+      <div class="mono small">"${d.name}" · ${d.rate15 ? "15" : "30"} kHz · root ${noteName(d.root)}<br>${d.loopMode ? `loop len ${d.LP} · end ${d.END & 0x7FFF}` : "one-shot"}${b.bank !== "A" || built.length > 1 ? ` · splits ${d.splits.map(noteName).join("/")}` : ""}</div>
+      <div style="margin-top:6px"><button class="dl">Download</button> <button class="pl">▶</button></div>`;
+    el.querySelector(".dl").onclick = () => download(b.fname, b.img);
+    el.querySelector(".pl").onclick = () => playDisk(d);
+    w.appendChild(el); });
+}
+function download(name, bytes, type = "application/octet-stream") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+/* minimal store-only ZIP */
+const CRC32T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC32T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) { const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = new Uint8Array(30 + nm.length), dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint32(14, crc, true); dv.setUint32(18, sz, true); dv.setUint32(22, sz, true); dv.setUint16(26, nm.length, true); lh.set(nm, 30);
+    const ch = new Uint8Array(46 + nm.length), cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint32(16, crc, true); cv.setUint32(20, sz, true); cv.setUint32(24, sz, true); cv.setUint16(28, nm.length, true); cv.setUint32(42, off, true); ch.set(nm, 46);
+    parts.push(lh, f.data); central.push(ch); off += lh.length + sz; }
+  const cs = central.reduce((a, c) => a + c.length, 0), end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, cs, true); ev.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end], { type: "application/zip" });
+}
+
+/* =====================================================================
+   INSPECTOR
+   ===================================================================== */
+const STRUCT = { 0: "A", 1: "B", 2: "C", 3: "D", 4: "AB", 5: "CD", 6: "ABCD", 7: "A/B", 8: "C/D", 9: "AB/CD", 10: "A/B/C/D" };
+async function inspect(files) {
+  const rows = [];
+  for (const f of files) { const img = new Uint8Array(await f.arrayBuffer()); let d;
+    try { d = readDisk(img); } catch (e) { d = { ok: false, err: e.message }; }
+    rows.push({ f, d }); }
+  const t = document.createElement("table"); t.className = "insp";
+  t.innerHTML = `<tr><th>File</th><th>CRC</th><th>Name</th><th>Bank</th><th>Structure</th><th>Rate</th><th>Root</th><th>Loop</th><th>Start / Len / End</th><th>Splits</th><th></th></tr>`;
+  rows.forEach(({ f, d }) => { const tr = document.createElement("tr");
+    if (!d.crcOk) { tr.innerHTML = `<td>${f.name}</td><td colspan="10"><span class="pill bad">${d.err || "not an S-10 disk"}</span></td>`; }
+    else tr.innerHTML = `<td>${f.name}</td><td><span class="pill ${d.ok ? "ok" : "bad"}">${d.ok ? "ok" : "bad"}</span></td><td class="mono">${d.name}</td><td>${"ABCD"[d.bank] || d.bank}</td>
+      <td>${STRUCT[d.structure] ?? d.structure}</td><td>${d.rate15 ? "15" : "30"} kHz</td><td>${noteName(d.root)}</td><td>${["off", "on", "mode 2", "mode 3"][d.loopMode]}</td>
+      <td class="mono">${d.ST} / ${d.LP} / ${d.END}</td><td>${d.splits.map(noteName).join(" / ")}</td><td><button>▶</button></td>`;
+    const b = tr.querySelector("button"); if (b) b.onclick = () => playDisk(d);
+    t.appendChild(tr); });
+  $("insp").innerHTML = ""; $("insp").appendChild(t);
+}
+
+/* =====================================================================
+   WIRING
+   ===================================================================== */
+let pickFor = null;
+const KEYMAP = "awsedftgyhujkolp;'"; let octave = 4;
+function wire() {
+  fillSplitSelects(); setSplits([47, 59, 71]); updateSplitUI();
+  $("addFiles").onclick = () => { pickFor = null; $("fileIn").click(); };
+  $("fileIn").onchange = e => { const fs = [...e.target.files]; e.target.value = "";
+    if (pickFor != null && fs[0]) { slots[pickFor] = { pending: true }; loadIntoSlot(pickFor, fs[0]); pickFor = null; } else addFiles(fs); renderSlots(); };
+  ["rate", "trim", "norm"].forEach(id => $(id).onchange = () => { slots.forEach(s => s && s.out && (s.loopOn = s.loopOn, prepare(s))); renderSlots(); drawKbd(); clearDisks(); });
+  ["dither", "xfade"].forEach(id => $(id).onchange = () => { slots.forEach(s => s && s.out && finalize(s)); renderSlots(); clearDisks(); });
+  $("name").oninput = () => { $("name").value = sanitizeName($("name").value); clearDisks(); };
+  $("autoSplit").onclick = () => { autoSplits(); drawKbd(); clearDisks(); };
+  $("build").onclick = buildAll;
+  $("dlAll").onclick = () => download(`${sanitizeName($("name").value).trim() || "S10"}_disks.zip`, makeZip(built.map(b => ({ name: b.fname, data: b.img }))), "application/zip");
+  $("inspBtn").onclick = () => $("inspIn").click();
+  $("inspIn").onchange = e => { inspect([...e.target.files]); e.target.value = ""; };
+  document.body.ondragover = e => e.preventDefault();
+  document.body.ondrop = e => { if (e.target.closest(".slot")) return; e.preventDefault(); addFiles([...e.dataTransfer.files]); renderSlots(); };
+  const kbd = $("kbd"); let down = null;
+  kbd.onpointerdown = e => { const n = keyAt(e); if (n != null) { down = n; noteOn(n); kbd.setPointerCapture(e.pointerId); } };
+  kbd.onpointermove = e => { if (down == null) return; const n = keyAt(e); if (n != null && n !== down) { noteOff(down); down = n; noteOn(n); } };
+  kbd.onpointerup = () => { if (down != null) noteOff(down); down = null; };
+  const octLbl = () => $("octLbl").textContent = "C" + octave; octLbl();
+  window.onkeydown = e => { if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.repeat) return;
+    if (e.key === "z") { octave = Math.max(1, octave - 1); octLbl(); return; } if (e.key === "x") { octave = Math.min(7, octave + 1); octLbl(); return; }
+    const k = KEYMAP.indexOf(e.key.toLowerCase()); if (k >= 0) noteOn((octave + 1) * 12 + k); };
+  window.onkeyup = e => { const k = KEYMAP.indexOf(e.key.toLowerCase()); if (k >= 0) noteOff((octave + 1) * 12 + k); };
+  renderSlots(); drawKbd();
+}
+loadTemplates().then(() => { wire(); log("Ready. S-10 templates loaded and verified."); })
+  .catch(e => { document.body.insertAdjacentHTML("afterbegin", `<div style="background:#3a1f1f;padding:12px">Startup error: ${e.message}. Use a recent Chrome.</div>`); });
+</script>
+</body>
+</html>

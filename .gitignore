@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+.pytest_cache/
+node_modules/
+# Roland-copyrighted material must not be committed
+*.bin
+*.pdf

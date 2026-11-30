@@ -1,0 +1,31 @@
+# S-10 Disk Builder (app) — v0.1
+
+`app/index.html` is a single offline HTML file for Chrome. No install, no server, no MIDI: it produces `.qd` disk images to copy onto the Gotek's USB stick.
+
+## What it does
+1. **Load up to 4 samples** (WAV: 8/16/24/32-bit PCM, float, stereo mixed to mono; other formats Chrome can decode as a fallback). Drag and drop or file picker.
+2. **Root note:** the WAV `smpl` chunk if present, otherwise pitch detection (YIN, median of 7 frames), cross-checked against a note in the filename (`Piano_C3.wav`, `pad-F#2`, `bass_060`). Shows Hz and the cents offset. Always editable. Convention: C4 = MIDI 60 (matches the S-10 display).
+3. **Conversion:** optional leading-silence trim, optional normalize, Kaiser-windowed sinc resampling to 30 or 15 kHz, 12-bit quantization (optional TPDF dither). Length is capped at 32,764 samples per bank; one-shots get a 20 ms fade if cut.
+4. **Loop finding:** candidates start on rising zero crossings in the sustain. They are ranked by waveform-shape correlation across the seam (after [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer)), with a mild volume-difference penalty, a bonus for whole-period lengths (after [Loopino](https://github.com/brummer10/Loopino)) and a preference for longer loops. The top 6 distinct loops are offered, plus any loop in the WAV file. Start/end nudge buttons move to the previous/next zero crossing. Optional crossfade in ms (as in [LoopSeek](https://loopseek.app/)). The seam is written identically around the start and end, so either S-10 loop convention plays seamlessly.
+5. **Splits:** 1 sample → a single Bank A disk. 2–4 samples → a 4-disk A/B/C/D split set, sorted low to high by root. Split points are auto-set midway between roots and editable. Unused zones are filled with copies of the top sample, and their split points are parked at G7.
+6. **Preview:** an on-screen keyboard (C1–C7, S-10 range C2–C6 highlighted, coloured by zone) and the computer keyboard play the *converted 12-bit data* at the S-10 rate, with loops and key-follow pitch.
+7. **Build:** writes `.qd` images from embedded S-10 templates (T5 for single disks, M2Retest_A–D for split sets, audio zeroed). Each disk is **self-verified** by reading it back (CRCs, name, root, every sample). Downloads singly or as a zip. Optional Gotek indexed names (`DSKA0000.QD`…).
+8. **Inspector:** opens any S-10 `.qd` and shows CRC, name, bank, structure, rate, root, loop, ST/LP/END and splits, with playback.
+
+## Verification done
+- The JS writer reproduces the hardware-verified W3 disks **byte-for-byte** (all four disks).
+- JS-built single and split disks validate with the Python reader; only the intended header fields differ from W3.
+- Engine tests: pitch on synthetic tones accurate to <0.1 Hz; the resampler preserves pitch; loop finder results:
+  - static organ tone: 500 ms loop
+  - vibrato tone: 800 ms loop (4 vibrato cycles)
+  - decaying tone: shorter loops near the end
+- UI smoke test (jsdom): 3 WAVs load, roots detected from pitch + filename, splits auto-set, 4 disks build and self-verify at 30 and 15 kHz.
+
+## Not yet tested on hardware
+- 15 kHz disks written by the app (format known from T3b)
+- Disks built from real-world samples with the app's loop finder
+
+## Known limits (v0.1)
+- AB / CD / ABCD long-sample structures are not offered yet (format known from M3/M4)
+- Fine tune (Bank Tune), envelope, level and other per-bank parameters come from the template, not editable
+- 2–3 sample sets still produce 4 disks (A/B/C/D structure); a 2-disk A/B split structure isn't mapped yet
