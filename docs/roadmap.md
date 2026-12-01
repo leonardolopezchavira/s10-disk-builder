@@ -17,7 +17,7 @@ A single offline HTML app for Chrome; see [disk-builder.md](disk-builder.md).
 | 1.5 | Split points for A/B/C/D sets | done |
 | 1.6 | Export 1 or 4 `.qd` files, zip, Gotek indexed names | done |
 | 1.7 | Self-verification + inspector | done |
-| 1.8 | AB / ABCD long-sample structures | built; hardware test pending (W4–W6) |
+| 1.8 | AB / ABCD long-sample structures | done; W4/W5 confirmed on hardware, W6 loop test pending |
 | 1.9 | 2-disk A/B split for two samples | needs a structure-7 test disk |
 | 1.10 | Bank tune, envelope, level editing | needs parameter mapping |
 

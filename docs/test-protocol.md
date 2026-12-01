@@ -54,5 +54,5 @@ Note: T5a–T5f were made cumulatively (each on top of the previous one); each s
 | ID | Content | What to check |
 |---|---|---|
 | W4a / W4b | AB: sine C4, one-shot, 2.18 s. **a** = S-10 tail layout ("AB QUIRK"), **b** = plain data ("AB PLAIN") | **Result (2026-11-30): W4a clicks at ~1.1 s, W4b clean → plain layout is correct**; the app writes plain |
-| W5a / W5b | ABCD: sine C4, one-shot, 4.37 s, same two variants | plays the full 4.37 s (proves the upper-half END flag); click at ~1.09 s in one variant |
+| W5a / W5b | ABCD: sine C4, one-shot, 4.37 s, same two variants | **Result (2026-11-30): W5a clicks (A→B boundary), W5b plays seamlessly** across all four banks: upper-half address flag and plain layout confirmed |
 | W6 | ABCD: sine C4 with a 1.27 s loop spanning banks B–C ("LOOP ABCD"), plain layout (rebuilt after W4) | sustains while held, no click at the loop point |

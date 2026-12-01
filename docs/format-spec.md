@@ -48,7 +48,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 | `0x0C–0x0D` | **END**, end point (word address); loop = [END−LP, END] | | Confirmed (W2, W3) |
 | `0x0E–0x0F` | **ALP**, auto-loop length | set = LP by the writer | Medium |
 | `0x10–0x11` | **AEN**, auto-loop end | set = END by the writer | Medium |
-| `0x12` | **Address half flags**: high nibble = ST half (`4` = lower A/B, `8` = upper C/D); low nibble = END half (`1` = lower, `2` = upper) | `41` A/B banks; `82` C/D banks; `42` full ABCD (ST lower, END upper) | High (consistent across all 30+ disks); long-sample hardware test pending |
+| `0x12` | **Address half flags**: high nibble = ST half (`4` = lower A/B, `8` = upper C/D); low nibble = END half (`1` = lower, `2` = upper) | `41` A/B banks; `82` C/D banks; `42` full ABCD (ST lower, END upper) | Confirmed (W5b plays all 4 banks) |
 | `0x13` | High nibble = AEN half (`1` = lower, `2` = upper) | `10`, `20` | High |
 | `0x1A` | `FF` on S-10-recorded samples only | `9B` / `FF` | Unknown, not needed |
 | `0x1E–0x20` | **Three split points** (highest key of each lower section, MIDI note) | default `2F 3B 47` = B2/B3/B4; M2Retest `28 36 44` = E2/F#3/G#4; W3 `2A 36 42` | Confirmed |
@@ -71,7 +71,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 
 ## 7. Open items
 1. Meaning of `0x05` = `8E` (alt scan, or manual vs auto loop) and `0x1A`
-2. Hardware-test 15 kHz writing and AB/ABCD structures written by us (test disks W4–W6)
+2. Hardware-test 15 kHz writing and a looped ABCD sound (W6)
 3. Envelope, level, tune and other per-bank parameters
 
 ## Appendix: S-10 sysex (for Phase 2)
