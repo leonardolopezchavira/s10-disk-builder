@@ -73,13 +73,15 @@ def test_global_addressing():
     assert q.read_disk(os.path.join(P0, 'T5.qd'))['END_global'] == 0x7ED6
 
 def test_long_sample_disks():
-    for prefix, nb, end in [('W4a_ABQUIRK', 2, 65531), ('W5a_ABCDQUIRK', 4, 131067), ('W6_LOOPABCD', 4, 76713)]:
+    for prefix, nb, end, quirk in [('W4a_ABQUIRK', 2, 65531, True), ('W4b_ABPLAIN', 2, 65531, False),
+                                   ('W5a_ABCDQUIRK', 4, 131067, True), ('W5b_ABCDPLAIN', 4, 131067, False),
+                                   ('W6_LOOPABCD', 4, 76713, False)]:
         ds = [q.read_disk(os.path.join(WR, f'{prefix}_{"ABCD"[b]}.qd')) for b in range(nb)]
         assert all(all(d['crc_ok']) for d in ds)
         assert [d['bank'] for d in ds] == list(range(nb)) and all(d['structure'] == (4 if nb == 2 else 6) for d in ds)
         assert all(d['END_global'] == end for d in ds)
         s = np.concatenate([d['samples'] for d in ds]).astype(int)
-        s[N - 4:N] = ds[-1]['samples'][N - 4:]          # undo the tail quirk
+        if quirk: s[N - 4:N] = ds[-1]['samples'][N - 4:]   # undo the tail quirk (W4a/W5a only)
         assert np.abs(np.diff(s[:end - 40])).max() < 200, prefix   # continuous across bank boundaries
 
 if __name__ == '__main__':

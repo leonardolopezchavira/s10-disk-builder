@@ -155,9 +155,10 @@ const SYNC_BYTES = [0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,
 const SYNC_BITS = (() => { const a = []; for (const b of SYNC_BYTES) for (let k = 7; k >= 0; k--) a.push((b >> k) & 1); return Uint8Array.from(a); })();
 const BLK_LEN = [7 + 4, 7 + 0x46, 7 + 0xC0A6];   // decoded bytes incl. 7 sync bytes, A5 ... CRC
 const NSAMP = 32768, MAX_END = 32763;
-/* S-10 tail quirk on multi-bank saves: the S-10 writes the last 4 samples of bank A as 0 and puts
-   their values at the end of the last bank. true = copy that layout (pending hardware confirmation). */
-const LONG_TAIL_QUIRK = true;
+/* S-10 tail quirk on multi-bank saves: the S-10's own saves write the last 4 samples of bank A as 0 and
+   put their values at the end of the last bank. Hardware test W4a/W4b (2026-11-30): the S-10 plays data
+   as stored, so copying that layout clicks at the A->B boundary. Keep false: write the audio straight. */
+const LONG_TAIL_QUIRK = false;
 
 function trackInfo(img) { const dv = new DataView(img.buffer, img.byteOffset, img.byteLength); return { off: dv.getUint32(0x200, true), len: dv.getUint32(0x204, true) }; }
 function cellsOf(img) {

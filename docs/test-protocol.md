@@ -49,10 +49,10 @@ Note: T5a–T5f were made cumulatively (each on top of the previous one); each s
 | W2 | saw attack → triangle loop, our loop length/end, name CLAUDELP | attack once, click-free sustained loop |
 | W3 A–D | square/saw/triangle/sine, roots C2–C5, splits F#2/F#3/F#4, looped | loads as a set, zones/pitch/loops correct |
 
-## Long-sample tests (pending)
+## Long-sample tests
 
 | ID | Content | What to check |
 |---|---|---|
-| W4a / W4b | AB: sine C4, one-shot, 2.18 s. **a** = S-10 tail layout ("AB QUIRK"), **b** = plain data ("AB PLAIN") | plays the full 2.18 s; listen for a click at ~1.09 s (A→B). The variant **without** the click shows the layout the S-10 expects |
+| W4a / W4b | AB: sine C4, one-shot, 2.18 s. **a** = S-10 tail layout ("AB QUIRK"), **b** = plain data ("AB PLAIN") | **Result (2026-11-30): W4a clicks at ~1.1 s, W4b clean → plain layout is correct**; the app writes plain |
 | W5a / W5b | ABCD: sine C4, one-shot, 4.37 s, same two variants | plays the full 4.37 s (proves the upper-half END flag); click at ~1.09 s in one variant |
-| W6 | ABCD: sine C4 with a 1.27 s loop spanning banks B–C ("LOOP ABCD") | sustains while held, no click at the loop point |
+| W6 | ABCD: sine C4 with a 1.27 s loop spanning banks B–C ("LOOP ABCD"), plain layout (rebuilt after W4) | sustains while held, no click at the loop point |

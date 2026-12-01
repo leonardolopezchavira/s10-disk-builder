@@ -62,7 +62,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 - 12-bit two's complement, **3 bytes per 2 samples**: `[A hi8] [A lo4 | B lo4] [B hi8]`
   - A = `b0<<4 | b1>>4`, B = `b2<<4 | (b1 & 0x0F)`
 - **Multi-bank structures** (AB, ABCD): the sound is split in order across disks A→D, 32,768 samples each, continuous at the boundaries (verified with slow ramps)
-- **Tail quirk:** the last 4 samples of the *first* bank are written as 0, and the last bank's last 4 samples hold the values that belonged at the end of the first bank. The writer zeroes the last 4 samples of each bank (keep END ≤ 32,763 within a bank).
+- **Tail quirk (S-10 saves only):** in the S-10's own multi-bank saves, the last 4 samples of the *first* bank are written as 0, and the last bank's last 4 samples hold the values that belonged at the end of the first bank. **Hardware test W4a/W4b (2026-11-30): the S-10 plays disk data exactly as stored**, so copying that layout causes a click at the A→B boundary. The writer stores the audio straight (plain layout) and only zeroes the last 4 samples of the whole structure (END ≤ structure length − 5).
 
 ## 6. Writer
 - Template approach: start from an S-10-written image (keeps the S-10's own track timing and gaps) and replace blocks 2 and 3 in place with re-encoded MFM
@@ -72,8 +72,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 ## 7. Open items
 1. Meaning of `0x05` = `8E` (alt scan, or manual vs auto loop) and `0x1A`
 2. Hardware-test 15 kHz writing and AB/ABCD structures written by us (test disks W4–W6)
-3. Whether the S-10 relocates the 4-sample tail on load (W4a/W5a vs W4b/W5b)
-4. Envelope, level, tune and other per-bank parameters
+3. Envelope, level, tune and other per-bank parameters
 
 ## Appendix: S-10 sysex (for Phase 2)
 From the S-10 web editor's code:
