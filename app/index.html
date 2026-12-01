@@ -73,6 +73,8 @@ table.insp th{color:var(--dim);font-weight:600}
     <div><label>Name (9 chars)</label><br><input type="text" id="name" maxlength="9" value="MYSOUND" style="width:120px;text-transform:uppercase"></div>
     <div><label>Sample rate</label><br>
       <select id="rate"><option value="30000">30 kHz · 1.09 s per bank</option><option value="15000">15 kHz · 2.18 s per bank</option></select></div>
+    <div><label>Mode</label><br>
+      <select id="mode"><option value="multi">Multisample · 1–4 samples</option><option value="AB">Long sample · AB (2 disks)</option><option value="ABCD">Long sample · ABCD (4 disks)</option></select></div>
     <div><label>&nbsp;</label><br><label><input type="checkbox" id="trim" checked> Trim leading silence</label></div>
     <div><label>&nbsp;</label><br><label><input type="checkbox" id="norm" checked> Normalize</label></div>
     <div><label>&nbsp;</label><br><label><input type="checkbox" id="dither"> Dither to 12-bit</label></div>
@@ -81,7 +83,7 @@ table.insp th{color:var(--dim);font-weight:600}
     <div><label>&nbsp;</label><br><button id="addFiles" class="primary">Add samples…</button>
       <input type="file" id="fileIn" accept=".wav,.wave,.aif,.aiff,audio/*" multiple hidden></div>
   </div>
-  <div class="hint">Drop WAV files onto the slots below. 1 sample → one disk (Bank A). 2–4 samples → a 4-disk A/B/C/D split set (unused zones get copies). Samples are sorted low to high by root key.</div>
+  <div class="hint" id="modeHint"></div>
 </section>
 
 <section>
@@ -127,11 +129,17 @@ table.insp th{color:var(--dim);font-weight:600}
 
 <script>
 const TEMPLATES_GZ_B64 = {
-  single: "H4sIANXzDGsC/+3YMW7bMBQGYKHtBTJ06UhIg7XlDi0gaysh3snWKJhDV8EEIu1FT9L7VIETwM2QIUub5PveIIIUfhDEm15VVd+/Vrxbn6rqx5eP1XJbVd9+ffAe78wNAAAAAAAAAAAAAAAAAAAAAMC/kwAAAAAA+I/9HkN+Us10GPJd2xz/2v1s8AsAAAAAkF7t4LfbDmJqUgohhj42sQ8pbuuY6z7l4bruM3KX+oe4XM9j3CKnMU4xn+tQhjK88GpbeBwNn7n2c+7KkzrW45CamGMq06l96MK4m87r+fD47fOwvwQs6722Xy/Crl1Od9sipqV7rBLivt8iy3ye630Jx1C6rZ2HrSWPp2fauYzT9s9pHV7Zo+ZDt9Y7zQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcLH0sZ27cl03AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG/UHxP4NoMAIAMA",
-  A: "H4sIANXzDGsC/+3YMW7bMBQGYCLNBTJ06UhIQOutd2gBWVsI8U6xRsMcugohYGsvcpLcJ3LioE6GDl3aNN/3BhKU8IMg3vRCCNffAu/WZQg/Pn0Ih68hfL+78B7vzBUAAAAAAAAAAAAAAAAAAAAAwN+TAQAAAAD4h92PsbyqdnszlP2q3bw4/WjwCwAAAACQ3+zgt1s+pNzmHGOKfWpTH3Na9qk0fS7DeR0zSpf7U1xppjEtkdsxbVO5bWId6vCHV1vC02j4zLmfU1df1aYZh9ymElNNZfWrew7zfk6ntS/D+un8MB+t+sdlTrF+Lrv9cZcP3XPVmNb9Elmn26lZ17iJtVvaeVjCNrvftHMdt8s/u3l4Y49abrq5+aK5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABO4ryaunpeVwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/qQfGKtE3ACADAA==",
-  B: "H4sIANXzDGsC/+3YMU7jQBQG4NHCBShoKEd2Qbq9w67kuGPkuVPiMsoUtBEjEfeIk3AfHMJKhIKCZpfl+15hz3j0yxq96oUQbn4Fvq3zEG6vzsL+Zwi/H3+4j2/mAgAAAAAAAAAAAAAAAAAAAADg78kAAAAAAPzDnsZY3lW7WQ3lftGuT3YvDX4BAAAAAPKXHfx284eU25xjTLFPbepjTvN7Kk2fy/C2Dhmly/1rXGl2Y5ojN2PapHLXxDrU4ZO/Noen0fCZtx52XX1X62YccptK7Gsqi/zSu4fu2U/TlF6ffRmWx4DDapoW/XQUrxf77f3LyX33p2pMy36OrLu7XbOscR1rN7fzMIettx+0cx0385ntNHyxSy2rbmquNRcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwNFy7NrandQFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwH/qGakMmx0AIAMA",
-  C: "H4sIANXzDGsC/+3YMY7UMBQGYAu4wBY0lFZS7HTcAaRsOqz4TjspR+OCNhpLk/SIk3AfvJpFDFtQ0MCy3/eKWHb0y7Je9UIInz4EXqw3IXx+9zqs70P4+PWV93hhbgAAAAAAAAAAAAAAAAAAAAAA/p4MAAAAAMA/7Nscy5PqD/dTOe/6/S+7bw1+AQAAAADysx38Du0g5T7nGFMcU5/GmFNbp9KNuUzX9ZBRhjw+xpVumVOLPMzpkMqpi3Wq0x9erYWn2fCZa1+WoT6pfTdPuU8lxprK7mf3rNt5S4/f1r/9ZX/dHuzG7SLe7tbjuS1SXocfVWO6G1tkXU5Ld1fjPtahtfPUwvbH37RznQ/tn+M2PbNHLffD1t1qLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAi3U+bctQr+sGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D/1Hbl27hgAIAMA",
-  D: "H4sIANXzDGsC/+3YPW7UQBgG4BHkAiloKEd2ke24A0iOO0bjO8UuVzsFrZWRsu4jTsJ9mM2PtKSgoIGQ5/kK/+q1NXqrCSF8/Rx4sy5C+PbxfTh+CuHL93fW4425BAAAAAAAAAAAAAAAAAAAAAD4eyYAAAAAAP5hP5ZYXky/v8nlbtfPv9z9YOMXAAAAAGB6tRu/Q3uQpn6aYkxxTH0a45TaeSrdOJV8PqeMMkzjU1zp1iW1yP2S9qncdrHmmv/w11p4Wmw+c+5+HeqLmbslT30qcVdT2eeH7p7ac9y2LT0dW3/7x4DT1Zl4tTse7h7ePA7PU2O6HltkXW/X7rrGOdah1Tm3sPnwmzrXpX2+HLb8yha13Axbd6VcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACP5rjldajncwkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwn/oJV2RF6QAgAwA="
+  single: "H4sIAJYxDmsC/+3YMW7bMBQGYKHtBTJ06UhIg7XlDi0gaysh3snWKJhDV8EEIu1FT9L7VIETwM2QIUub5PveIIIUfhDEm15VVd+/Vrxbn6rqx5eP1XJbVd9+ffAe78wNAAAAAAAAAAAAAAAAAAAAAMC/kwAAAAAA+I/9HkN+Us10GPJd2xz/2v1s8AsAAAAAkF7t4LfbDmJqUgohhj42sQ8pbuuY6z7l4bruM3KX+oe4XM9j3CKnMU4xn+tQhjK88GpbeBwNn7n2c+7KkzrW45CamGMq06l96MK4m87r+fD47fOwvwQs6722Xy/Crl1Od9sipqV7rBLivt8iy3ye630Jx1C6rZ2HrSWPp2fauYzT9s9pHV7Zo+ZDt9Y7zQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcLH0sZ27cl03AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG/UHxP4NoMAIAMA",
+  A: "H4sIAJYxDmsC/+3YMW7bMBQGYCLNBTJ06UhIQOutd2gBWVsI8U6xRsMcugohYGsvcpLcJ3LioE6GDl3aNN/3BhKU8IMg3vRCCNffAu/WZQg/Pn0Ih68hfL+78B7vzBUAAAAAAAAAAAAAAAAAAAAAwN+TAQAAAAD4h92PsbyqdnszlP2q3bw4/WjwCwAAAACQ3+zgt1s+pNzmHGOKfWpTH3Na9qk0fS7DeR0zSpf7U1xppjEtkdsxbVO5bWId6vCHV1vC02j4zLmfU1df1aYZh9ymElNNZfWrew7zfk6ntS/D+un8MB+t+sdlTrF+Lrv9cZcP3XPVmNb9Elmn26lZ17iJtVvaeVjCNrvftHMdt8s/u3l4Y49abrq5+aK5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABO4ryaunpeVwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/qQfGKtE3ACADAA==",
+  B: "H4sIAJYxDmsC/+3YMU7jQBQG4NHCBShoKEd2Qbq9w67kuGPkuVPiMsoUtBEjEfeIk3AfHMJKhIKCZpfl+15hz3j0yxq96oUQbn4Fvq3zEG6vzsL+Zwi/H3+4j2/mAgAAAAAAAAAAAAAAAAAAAADg78kAAAAAAPzDnsZY3lW7WQ3lftGuT3YvDX4BAAAAAPKXHfx284eU25xjTLFPbepjTvN7Kk2fy/C2Dhmly/1rXGl2Y5ojN2PapHLXxDrU4ZO/Noen0fCZtx52XX1X62YccptK7Gsqi/zSu4fu2U/TlF6ffRmWx4DDapoW/XQUrxf77f3LyX33p2pMy36OrLu7XbOscR1rN7fzMIettx+0cx0385ntNHyxSy2rbmquNRcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwNFy7NrandQFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwH/qGakMmx0AIAMA",
+  C: "H4sIAJYxDmsC/+3YMY7UMBQGYAu4wBY0lFZS7HTcAaRsOqz4TjspR+OCNhpLk/SIk3AfvJpFDFtQ0MCy3/eKWHb0y7Je9UIInz4EXqw3IXx+9zqs70P4+PWV93hhbgAAAAAAAAAAAAAAAAAAAAAA/p4MAAAAAMA/7Nscy5PqD/dTOe/6/S+7bw1+AQAAAADysx38Du0g5T7nGFMcU5/GmFNbp9KNuUzX9ZBRhjw+xpVumVOLPMzpkMqpi3Wq0x9erYWn2fCZa1+WoT6pfTdPuU8lxprK7mf3rNt5S4/f1r/9ZX/dHuzG7SLe7tbjuS1SXocfVWO6G1tkXU5Ld1fjPtahtfPUwvbH37RznQ/tn+M2PbNHLffD1t1qLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAi3U+bctQr+sGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D/1Hbl27hgAIAMA",
+  D: "H4sIAJYxDmsC/+3YPW7UQBgG4BHkAiloKEd2ke24A0iOO0bjO8UuVzsFrZWRsu4jTsJ9mM2PtKSgoIGQ5/kK/+q1NXqrCSF8/Rx4sy5C+PbxfTh+CuHL93fW4425BAAAAAAAAAAAAAAAAAAAAAD4eyYAAAAAAP5hP5ZYXky/v8nlbtfPv9z9YOMXAAAAAGB6tRu/Q3uQpn6aYkxxTH0a45TaeSrdOJV8PqeMMkzjU1zp1iW1yP2S9qncdrHmmv/w11p4Wmw+c+5+HeqLmbslT30qcVdT2eeH7p7ac9y2LT0dW3/7x4DT1Zl4tTse7h7ePA7PU2O6HltkXW/X7rrGOdah1Tm3sPnwmzrXpX2+HLb8yha13Axbd6VcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACP5rjldajncwkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwn/oJV2RF6QAgAwA=",
+  AB_A: "H4sIAJYxDmsC/+3YMW7bMBQGYCHNBTJ06UhIg7X1Di0gawsh3snSKJhDV0MEYu1FT9L7VIETwMnQoUub5vveIIIUfhDEm15VVfdfKt6t26r69ulDdf5cVV9/3HiPd+YOAAAAAAAAAAAAAAAAAAAAAODvSQAAAAAA/MN+TiG/qmY+DPmhbcYXux8NfgEAAAAA0psd/HbbQUxNSiHE0Mcm9iHFbR1z3ac8XNdjRu5S/xSX69MUt8h5inPMSx3KUIY/vNoWHifDZ659P3XlVY31NKQm5nkoMbdPXRh387Iuh+dvn4f9JeC8Pmr79SLs2vPxYVvEdO6eq4S477fIclpO9b6EMZRua+dha8nx+Jt2LtO8/XNchzf2qPnQrfVOcwEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXIxdOy5dua47AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgP/UL1nFyfUAIAMA",
+  AB_B: "H4sIAJcxDmsC/+3YMW7bMBQGYKHtBTJ06UhIg7XlDi0gaysh3snWKJhDV8EEIu1FT9L7VIETwM2QIUub5PveIIIUfhDEm15VVd+/Vrxbn6rqx5eP1XJbVd9+ffAe78wNAAAAAAAAAAAAAAAAAAAAAMC/kwAAAAAA+I/9HkN+Us10GPJd2xz/2v1s8AsAAAAAkF7t4LfbDmJqUgohhj42sQ8pbuuY6z7l4bruM3KX+oe4XM9j3CKnMU4xn+tQhjK88GpbeBwNn7n2c+7KkzrW45CamKeuxNw+dGHcTef1fHj89nnYXwKW9V7brxdh1y6nu20R09I9Vglx32+RZT7P9b6EYyjd1s7D1pLH0zPtXMZp++e0Dq/sUfOhW+ud5gIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAuFjaNs9dua4bAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgDfqD+o1XHMAIAMA",
+  ABCD_A: "H4sIAJcxDmsC/+3YMY7UMBQGYAu4wBY0lFZSzHTcAaQkHVZ8p5mU0bigjcbSTnrESbgPWc2uNGxBQQPLft8rYtnRL8t61QshfPkUeLXehfD1w9tw+RjC5+9vvMcrcwcAAAAAAAAAAAAAAAAAAAAA8PdkAAAAAAD+YT+mWJ5VOx/Gcr9vj7/svjf4BQAAAADIL3bw220HKbc5x5jikNo0xJy2dSrNkMt4Ww8ZpcvDY1xpliltkfOU5lTOTaxjHf/walt4mgyfufVt6eqzOjbTmNtUlrGmsn/swrSbz+v58PQdythfAy7rg/2wXsXd/nK63xYpX7qnqjH1wxZZl/PS9DUeY+22dh63ljyeftPOdZq3f07r+MIetRy6tdlpLgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAq74fdktXb+sOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D/1EzExcLQAIAMA",
+  ABCD_B: "H4sIAJcxDmsC/+3YMW7bMBQGYKLtBTJ06UhIg7X1Di0gawsh3snWKJhDV8MCYu1BT9L7hIETIMmQIUub5vveQEIkfgjEm14I4fpH4MP6EsKvb5/D+XsIP39/8h4fzBUAAAAAAAAAAAAAAAAAAAAAwN+TAQAAAAD4h/2ZYnlR7bwby03X7p99/WrwCwAAAACQ3+3gt68HKbc5x5jikNo0xJzqPpVmyGV8WvcZpc/DQ1xpjlOqkfOU5lROTVzGZXzjr9XwNBk+89TtsV9e1L6ZxtymUk9S6R66MG3m03raPa5DGbeXgPN6rxvWi7jpzoebukn53D/WEtN2qJHL8XRstkvcx6Wv7TzWltwfXmnnZZrrncM6vrNHLbt+bTaaCwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgYtMN7dI/qysAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACA/9QdF4vyzQAgAwA=",
+  ABCD_C: "H4sIAJcxDmsC/+3YMY7UMBQGYAu4wBY0lFZSzHTcAaRMOqz4TpOU0bigjcbSTnrESbgPWc2uNGxBQQPLft8rYtnRL8t61QshfPkUeLXehfD1w9tw+RjC5+9vvMcrcwcAAAAAAAAAAAAAAAAAAAAA8PdkAAAAAAD+YT+mWJ5VOx+Hcr9vx1923xv8AgAAAADkFzv47baDlNucY0yxT23qY07bOpWmz2W4rYeM0uX+Ma40y5S2yHlKcyrnJtahDn94tS08TYbP3Pq2dPVZjc005DaVpamp7B+7MO3m83o+Pn37MhyuAZf1wb5fr+Jufzndb4uUL91T1ZgO/RZZl/PSHGocY+22dh62lhxPv2nnOs3bP6d1eGGPWo7d2uw0FwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAVT3149LV27oDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+E/9BGvLE/cAIAMA",
+  ABCD_D: "H4sIAJcxDmsC/+3YMWrcQBQGYOH4Ai7SpBwk8G6XO8SgVZdBc6ddlWKnSCs04FUfchLfJzJrw9qFizSJ4+97hYYZ8TMMr3pVVX3/VvFhXVfVjy+fqtPXqrr7deU9PpgbAAAAAAAAAAAAAAAAAAAAAIC/JwEAAAAA8A97GEJ+Vc247/P9tjm82P1s8AsAAAAAkN7t4LddD2JqUgohhi42sQspruuY6y7l/rIeM3Kbuqe4XE9DXCPHIY4xz3Uofen/8GpreBwMn7n0c2rLqzrUQ5+amKfbEvP2qQvjZpyXef/87XK/OweclkfbbjkLm+3peL8uYjq1z1VC3HVrZJnmqd6VcAilXdu5X1vycHyjncswrv8cl/6dPWret0u90VwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGd56vLclsu6AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPhP/QbdC/3OACADAA=="
 };
 
 </script>
@@ -147,6 +155,9 @@ const SYNC_BYTES = [0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,0x94,0x4A,
 const SYNC_BITS = (() => { const a = []; for (const b of SYNC_BYTES) for (let k = 7; k >= 0; k--) a.push((b >> k) & 1); return Uint8Array.from(a); })();
 const BLK_LEN = [7 + 4, 7 + 0x46, 7 + 0xC0A6];   // decoded bytes incl. 7 sync bytes, A5 ... CRC
 const NSAMP = 32768, MAX_END = 32763;
+/* S-10 tail quirk on multi-bank saves: the S-10 writes the last 4 samples of bank A as 0 and puts
+   their values at the end of the last bank. true = copy that layout (pending hardware confirmation). */
+const LONG_TAIL_QUIRK = true;
 
 function trackInfo(img) { const dv = new DataView(img.buffer, img.byteOffset, img.byteLength); return { off: dv.getUint32(0x200, true), len: dv.getUint32(0x204, true) }; }
 function cellsOf(img) {
@@ -212,7 +223,8 @@ function readDisk(img) {
   const smp = unpackSamples(b[2].subarray(0xAB, 0xAB + NSAMP * 3 / 2));
   return { ok: crcOk.every(Boolean), crcOk, name, blk2: b[1].subarray(7, 7 + 0x44), hdr: h,
     bank: h[4] >> 4, structure: h[4] & 15, rate15: !!(h[5] & 1), loopMode: h[5] >> 6, root: h[6],
-    ST: w16(8), LP: w16(10), END: w16(12), ALP: w16(14), AEN: w16(16), splits: [h[0x1E], h[0x1F], h[0x20]], samples: smp };
+    ST: w16(8), LP: w16(10), END: w16(12), ALP: w16(14), AEN: w16(16), splits: [h[0x1E], h[0x1F], h[0x20]], samples: smp,
+    STg: (h[0x12] & 0x80 ? 0x10000 : 0) + w16(8), ENDg: (h[0x12] & 0x02 ? 0x10000 : 0) + w16(12) };
 }
 function packSamples(q) {     // q: Int16Array of 32768 12-bit values
   const t = new Uint8Array(NSAMP * 3 / 2);
@@ -251,9 +263,15 @@ function buildDisk(p) {
   if (p.tpl === "single") h[4] = 0x00;
   h[5] = (h[5] & 0x3E) | (p.loop ? 0x40 : 0) | (p.rate15 ? 1 : 0);
   h[6] = p.root & 0x7F;
-  const E = Math.min(p.E, MAX_END);
-  const LP = p.loop ? Math.max(1, E - p.S) : Math.min(0x0E4B, E);
-  put(0x08, base); put(0x0A, LP); put(0x0C, base + E); put(0x0E, LP); put(0x10, base + E);
+  if (p.long) {                     // AB / ABCD: global word address = pair bit (0x12/0x13) + 16-bit value
+    const E = p.E, hi = E >= 0x10000, LP = Math.min(0xFFFF, p.loop ? Math.max(1, E - p.S) : Math.min(0x0E4B, E));
+    put(0x08, 0); put(0x0A, LP); put(0x0C, E & 0xFFFF); put(0x0E, LP); put(0x10, E & 0xFFFF);
+    h[0x12] = 0x40 | (hi ? 0x02 : 0x01); h[0x13] = (h[0x13] & 0x0F) | (hi ? 0x20 : 0x10);
+  } else {
+    const E = Math.min(p.E, MAX_END);
+    const LP = p.loop ? Math.max(1, E - p.S) : Math.min(0x0E4B, E);
+    put(0x08, base); put(0x0A, LP); put(0x0C, base + E); put(0x0E, LP); put(0x10, base + E);
+  }
   if (p.splits) { h[0x1E] = p.splits[0]; h[0x1F] = p.splits[1]; h[0x20] = p.splits[2]; }
   const blk3 = new Uint8Array(0xA4 + NSAMP * 3 / 2); blk3.set(h, 0); blk3.set(packSamples(p.q), 0xA4);
   writeBlocks(img, { 1: withCrc(b2), 2: withCrc(blk3) });
@@ -348,12 +366,12 @@ function noteFromFilename(name) {
 }
 /* Loop search: candidates on rising zero crossings; ranked by seam mismatch
    (LoopAuditioneer-style window comparison), lengths steered to whole periods (Loopino-style). */
-function findLoops(y, rate, period) {
+function findLoops(y, rate, period, maxEnd = MAX_END) {
   const N = y.length; if (N < rate * 0.08) return [];
   let pk = 0, pi = 0; for (let i = 0; i < N; i++) if (Math.abs(y[i]) > pk) { pk = Math.abs(y[i]); pi = i; }
   const W = period ? Math.max(24, Math.min(400, Math.round(period * 1.5))) : 200;
   const startMin = Math.max(W + 2, pi + Math.floor(rate * 0.03), Math.floor(N * 0.08));
-  const Emax = Math.min(N - W - 10, MAX_END - 8), Emin = Math.max(startMin + 1, Math.floor(N * 0.45));
+  const Emax = Math.min(N - W - 10, maxEnd - 8), Emin = Math.max(startMin + 1, Math.floor(N * 0.45));
   const minLen = Math.min(Math.max(period ? Math.round(period * 2) : 0, Math.floor(rate * 0.12)), Math.floor((Emax - startMin) * 0.6));
   const zc = []; for (let i = startMin; i <= Emax; i++) if (y[i - 1] < 0 && y[i] >= 0) zc.push(i);
   if (zc.length < 2) return [];
@@ -361,7 +379,7 @@ function findLoops(y, rate, period) {
   const ends = pickEven(zc.filter(i => i >= Emin), 90), starts = pickEven(zc, 360);
   const res = [];
   for (const E of ends) { let eE = 0; for (let w = -W; w <= W; w += 2) eE += y[E + w] * y[E + w]; if (eE < 1e-8) continue;
-    for (const S of starts) { const L = E - S; if (L < minLen) break;
+    for (const S of starts) { const L = E - S; if (L < minLen) break; if (L > 0xFFFF) continue;
       let ab = 0, eS = 0;
       for (let w = -W; w <= W; w += 2) { const a = y[S + w], b = y[E + w]; ab += a * b; eS += a * a; }
       const corr = ab / Math.sqrt(eS * eE + 1e-12);
@@ -384,45 +402,56 @@ const $ = id => document.getElementById(id);
 const settings = () => ({ R: +$("rate").value, trim: $("trim").checked, norm: $("norm").checked, dither: $("dither").checked, xf: Math.max(0, +$("xfade").value || 0) });
 function log(t) { const d = document.createElement("div"); d.textContent = t; $("log").prepend(d); }
 
+function mode() { return $("mode").value; }
+function nBanks() { return { multi: 1, AB: 2, ABCD: 4 }[mode()]; }
+function maxEndNow() { return nBanks() * NSAMP - 5; }     // last 4 samples of the structure stay 0
+function updateModeUI() {
+  const R = +$("rate").value, per = NSAMP / R;
+  const o = $("mode").options; o[1].text = `Long sample · AB (2 disks) · ${(2 * per).toFixed(2)} s`; o[2].text = `Long sample · ABCD (4 disks) · ${(4 * per).toFixed(2)} s`;
+  $("modeHint").textContent = mode() === "multi"
+    ? "Drop WAV files onto the slots below. 1 sample → one disk (Bank A). 2–4 samples → a 4-disk A/B/C/D split set (unused zones get copies). Samples are sorted low to high by root key."
+    : `Long sample: the first loaded slot is spread across ${nBanks()} disks (${mode()}), up to ${(nBanks() * per - 5 / R).toFixed(2)} s at ${R / 1000} kHz. Other slots are ignored. Load all ${nBanks()} disks on the S-10 as one set.`;
+}
 function prepare(slot) {           // source -> float at target rate (pre-loop edits)
   const st = settings(); let x = slot.src.data, rate = slot.src.rate;
   let s0 = 0;
   if (st.trim) { const th = 0.004; while (s0 < x.length && Math.abs(x[s0]) < th) s0++; s0 = Math.max(0, s0 - Math.floor(rate * 0.002)); }
-  const need = Math.ceil((MAX_END + 64) * rate / st.R) + 64;
+  const ME = maxEndNow(); slot.ME = ME;
+  const need = Math.ceil((ME + 64) * rate / st.R) + 64;
   x = x.subarray(s0, Math.min(x.length, s0 + need));
-  let y = resample(x, rate, st.R, MAX_END + 1);
+  let y = resample(x, rate, st.R, ME + 1);
   if (st.norm) { let pk = 0; for (const v of y) pk = Math.max(pk, Math.abs(v)); if (pk > 1e-6) { const g = 0.98 / pk; y = y.map(v => v * g); } }
   slot.trimOff = s0; slot.y = y; slot.R = st.R;
   const p = slot.f0 ? st.R / slot.f0 : null;
-  slot.cands = findLoops(y, st.R, p);
+  slot.cands = findLoops(y, st.R, p, ME);
   // smpl loop from the file, mapped to the new rate, offered first
   if (slot.src.smpl && slot.src.smpl.loops.length) { const L = slot.src.smpl.loops[0], r = st.R / rate;
     const S = Math.round((L.start - s0) * r), E = Math.round((L.end - s0) * r);
-    if (S > 0 && E > S && E <= Math.min(y.length - 2, MAX_END)) slot.cands.unshift({ S, E, score: NaN, fromFile: true }); }
+    if (S > 0 && E > S && E <= Math.min(y.length - 2, ME) && E - S <= 0xFFFF) slot.cands.unshift({ S, E, score: NaN, fromFile: true }); }
   slot.ci = 0;
-  if (slot.cands.length) { slot.S = slot.cands[0].S; slot.E = slot.cands[0].E; } else { slot.loopOn = false; slot.S = 0; slot.E = Math.min(y.length - 1, MAX_END); }
+  if (slot.cands.length) { slot.S = slot.cands[0].S; slot.E = slot.cands[0].E; } else { slot.loopOn = false; slot.S = 0; slot.E = Math.min(y.length - 1, ME); }
   if (slot.loopOn === undefined) slot.loopOn = slot.cands.length > 0;
   finalize(slot);
 }
 function finalize(slot) {          // apply loop/crossfade/tail, quantize -> q
-  const st = settings(), y = slot.y, f = new Float32Array(NSAMP);
-  const n = Math.min(y.length, MAX_END + 1); f.set(y.subarray(0, n));
+  const st = settings(), y = slot.y, ME = slot.ME, NT = ME + 5, f = new Float32Array(NT);
+  const n = Math.min(y.length, ME + 1); f.set(y.subarray(0, n));
   let E;
   if (slot.loopOn && slot.E > slot.S) {
-    const S = slot.S; E = Math.min(slot.E, MAX_END - 8);
+    const S = slot.S; E = Math.min(slot.E, ME - 8);
     const F = Math.min(Math.round(st.xf * slot.R / 1000), S - 1, E - S - 1);
     for (let t = 0; t < F; t++) { const a = (t + 1) / F; f[E - F + t] = f[E - F + t] * (1 - a) + y[S - F + t] * a; }
-    for (let t = 0; t <= 8 && E + t < NSAMP; t++) f[E + t] = f[S + t];     // seam identical around S and E
-    for (let i = E + 9; i < NSAMP; i++) f[i] = 0;
+    for (let t = 0; t <= 8 && E + t < NT; t++) f[E + t] = f[S + t];     // seam identical around S and E
+    for (let i = E + 9; i < NT; i++) f[i] = 0;
   } else {
-    E = Math.min(n - 1, MAX_END);
+    E = Math.min(n - 1, ME);
     const fade = Math.min(Math.round(slot.R * 0.02), E);
-    if (y.length >= MAX_END + 1) for (let t = 0; t < fade; t++) f[E - t] *= t / fade;
-    for (let i = E + 1; i < NSAMP; i++) f[i] = 0;
+    if (y.length >= ME + 1) for (let t = 0; t < fade; t++) f[E - t] *= t / fade;
+    for (let i = E + 1; i < NT; i++) f[i] = 0;
   }
-  for (let i = MAX_END + 1; i < NSAMP; i++) f[i] = 0;    // last 4 samples zero (S-10 tail quirk)
-  const q = new Int16Array(NSAMP);
-  for (let i = 0; i < NSAMP; i++) { let v = f[i] * 2047; if (st.dither && f[i] !== 0) v += Math.random() - Math.random(); q[i] = Math.max(-2048, Math.min(2047, Math.round(v))); }
+  for (let i = ME + 1; i < NT; i++) f[i] = 0;    // last 4 samples zero (S-10 tail quirk)
+  const q = new Int16Array(NT);
+  for (let i = 0; i < NT; i++) { let v = f[i] * 2047; if (st.dither && f[i] !== 0) v += Math.random() - Math.random(); q[i] = Math.max(-2048, Math.min(2047, Math.round(v))); }
   slot.out = { q, E, S: slot.S };
   drawSlot(slots.indexOf(slot));
 }
@@ -446,7 +475,11 @@ function addFiles(files) {
   for (const f of files) { const i = slots.indexOf(null); if (i < 0) { alert("All 4 slots are full."); break; } slots[i] = { pending: true }; loadIntoSlot(i, f); }
 }
 /* Bank order: loaded slots sorted by root, low → high */
-function bankOrder() { return slots.map((s, i) => ({ s, i })).filter(o => o.s && o.s.out).sort((a, b) => a.s.root - b.s.root).map(o => o.i); }
+function bankOrder() {
+  const loaded = slots.map((s, i) => ({ s, i })).filter(o => o.s && o.s.out);
+  if (mode() !== "multi") return loaded.length ? [loaded[0].i] : [];
+  return loaded.sort((a, b) => a.s.root - b.s.root).map(o => o.i);
+}
 
 /* ---------- slot UI ---------- */
 function renderSlots() {
@@ -462,15 +495,15 @@ function renderSlots() {
       if (!s) el.querySelector(".empty").onclick = () => { pickFor = i; $("fileIn").click(); };
       wrap.appendChild(el); return;
     }
-    const bi = order.indexOf(i), bank = order.length > 1 ? "ABCD"[bi] : "A";
+    const bi = order.indexOf(i), unused = bi < 0, bank = unused ? "—" : mode() !== "multi" ? mode() : order.length > 1 ? "ABCD"[bi] : "A";
     const cur = s.cands[s.ci];
     const candOpts = s.cands.map((c, k) => `<option value="${k}" ${k === s.ci ? "selected" : ""}>${c.fromFile ? "From WAV file" : "#" + (k + 1) + " · match " + Math.max(0, 100 * (1 - c.score)).toFixed(1) + "%"} · ${((c.E - c.S) / s.R * 1000).toFixed(0)} ms</option>`).join("");
     let rootOpts = ""; for (let n = 24; n <= 108; n++) rootOpts += `<option value="${n}" ${n === s.root ? "selected" : ""}>${noteName(n)} (${n})</option>`;
     const cents = s.f0 ? Math.round(1200 * Math.log2(s.f0 / (440 * 2 ** ((s.root - 69) / 12)))) : null;
     el.innerHTML = `
-      <span class="tag" style="background:${ZONE_COL[order.length > 1 ? bi : 0]}">${bank}</span>
+      <span class="tag" style="background:${unused ? "#555" : ZONE_COL[order.length > 1 ? bi : 0]}">${bank}</span>
       <div class="fname" title="${s.file.name}">${s.file.name}</div>
-      <div class="small note">${s.src.rate} Hz · ${(s.src.data.length / s.src.rate).toFixed(2)} s${s.y.length > MAX_END ? " · <span style='color:var(--warn)'>trimmed to " + (MAX_END / s.R).toFixed(2) + " s</span>" : ""}</div>
+      <div class="small note">${s.src.rate} Hz · ${(s.src.data.length / s.src.rate).toFixed(2)} s${s.y.length > s.ME ? " · <span style='color:var(--warn)'>trimmed to " + (s.ME / s.R).toFixed(2) + " s</span>" : ""}${unused ? " · <span style='color:var(--warn)'>not used in long-sample mode</span>" : ""}</div>
       <canvas width="560" height="168"></canvas>
       <div class="kv">
         <span>Root</span><span><select class="root">${rootOpts}</select> <span class="pill">${s.rootSrc}</span>${s.f0 ? ` <span class="pill ${Math.abs(cents) > 20 ? "warn" : ""}">${s.f0.toFixed(1)} Hz · ${cents >= 0 ? "+" : ""}${cents}¢</span>` : ""}</span>
@@ -485,7 +518,7 @@ function renderSlots() {
     const cs = el.querySelector(".cand"); if (cs && s.cands.length) cs.onchange = e => { s.ci = +e.target.value; s.S = s.cands[s.ci].S; s.E = s.cands[s.ci].E; finalize(s); renderSlots(); clearDisks(); playNote(s.root, i, 1.2); };
     const nudge = (which, dir) => { const y = s.y; let p = which === "S" ? s.S : s.E;
       do { p += dir; } while (p > 1 && p < y.length - 2 && !(y[p - 1] < 0 && y[p] >= 0));
-      if (which === "S" && p > 0 && p < s.E - 8) s.S = p; if (which === "E" && p > s.S + 8 && p <= MAX_END - 8) s.E = p;
+      if (which === "S" && p > 0 && p < s.E - 8) s.S = p; if (which === "E" && p > s.S + 8 && p <= s.ME - 8 && p - s.S <= 0xFFFF) s.E = p;
       finalize(s); renderSlots(); clearDisks(); playNote(s.root, i, 1.0); };
     [["S", -1, "nSm"], ["S", 1, "nSp"], ["E", -1, "nEm"], ["E", 1, "nEp"]].forEach(([w, d, c]) => { const b = el.querySelector("." + c); if (b) b.onclick = () => nudge(w, d); });
     el.querySelector(".play").onclick = () => playNote(s.root, i, 1.6);
@@ -534,7 +567,7 @@ function updateSplitUI() {
   const n = bankOrder().length;
   for (let k = 0; k < 3; k++) $("sp" + k).disabled = n < 2 || k >= n - 1;
   $("autoSplit").disabled = n < 2;
-  const info = n === 0 ? "Load samples to begin." : n === 1 ? "1 sample: one disk (Bank A), played across the whole keyboard." :
+  const info = n === 0 ? "Load samples to begin." : mode() !== "multi" ? `Long sample (${mode()}): one sound across the whole keyboard, spread over ${nBanks()} disks.` : n === 1 ? "1 sample: one disk (Bank A), played across the whole keyboard." :
     `${n} samples: 4-disk A/B/C/D split set.` + (n < 4 ? ` ${n === 3 ? "Bank D is a copy" : "Banks C and D are copies"} of bank ${"ABCD"[n - 1]}, and the unused split points sit at the top (G7).` : "");
   $("zoneInfo").textContent = info;
 }
@@ -619,8 +652,8 @@ let actx = null; const voices = new Map(); const held = new Set();
 function ctx() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); return actx; }
 function bufferFor(s) {
   if (s._buf && s._bufQ === s.out.q) return s._buf;
-  const c = ctx(), b = c.createBuffer(1, NSAMP, s.R), d = b.getChannelData(0);
-  for (let i = 0; i < NSAMP; i++) d[i] = s.out.q[i] / 2048; s._buf = b; s._bufQ = s.out.q; return b;
+  const q = s.out.q, c = ctx(), b = c.createBuffer(1, q.length, s.R), d = b.getChannelData(0);
+  for (let i = 0; i < q.length; i++) d[i] = q[i] / 2048; s._buf = b; s._bufQ = q; return b;
 }
 function startVoice(note, si) {
   const s = slots[si]; if (!s || !s.out) return null; const c = ctx();
@@ -634,12 +667,17 @@ function stopVoice(v) { if (!v) return; const c = ctx(), t = c.currentTime; v.gn
 function noteOn(note) { const si = zoneOf(note); if (si < 0) return; noteOff(note); voices.set(note, startVoice(note, si)); held.add(note); drawKbd(held); }
 function noteOff(note) { stopVoice(voices.get(note)); voices.delete(note); held.delete(note); drawKbd(held); }
 function playNote(note, si, dur) { const v = startVoice(note, si); if (v) setTimeout(() => stopVoice(v), dur * 1000); }
-function playDisk(d) { const c = ctx(), R = d.rate15 ? 15000 : 30000, b = c.createBuffer(1, NSAMP, R), x = b.getChannelData(0);
-  for (let i = 0; i < NSAMP; i++) x[i] = d.samples[i] / 2048;
+function playDisk(d, set) {        // set: optional array of disks (AB/ABCD) played as one sound
+  const disks = set || [d], smp = new Int16Array(disks.length * NSAMP);
+  disks.forEach((x, k) => smp.set(x.samples, k * NSAMP));
+  if (set && LONG_TAIL_QUIRK && disks.length > 1) smp.set(disks[disks.length - 1].samples.subarray(NSAMP - 4), NSAMP - 4);
+  const c = ctx(), R = d.rate15 ? 15000 : 30000, b = c.createBuffer(1, smp.length, R), x = b.getChannelData(0);
+  for (let i = 0; i < smp.length; i++) x[i] = smp[i] / 2048;
   const src = c.createBufferSource(); src.buffer = b; const g = c.createGain(); g.gain.value = 0.6;
-  const st = d.ST & 0x7FFF, en = d.END & 0x7FFF;
+  const st = set ? d.STg : d.ST & 0x7FFF, en = set ? d.ENDg : d.END & 0x7FFF;
   if (d.loopMode) { src.loop = true; src.loopStart = (en - d.LP) / R; src.loopEnd = en / R; }
-  src.connect(g).connect(c.destination); src.start(0, st / R); setTimeout(() => { g.gain.setTargetAtTime(0, c.currentTime, 0.05); src.stop(c.currentTime + 0.3); }, 2200); }
+  const dur = set ? Math.min(6, (en - st) / R + (d.loopMode ? 1 : 0.1)) : 2.2;
+  src.connect(g).connect(c.destination); src.start(0, st / R); setTimeout(() => { g.gain.setTargetAtTime(0, c.currentTime, 0.05); src.stop(c.currentTime + 0.3); }, dur * 1000); }
 
 /* =====================================================================
    BUILD & EXPORT
@@ -650,17 +688,23 @@ function buildAll() {
   const ord = bankOrder(); if (!ord.length) { alert("Load at least one sample."); return; }
   const name = sanitizeName($("name").value || "SOUND"); const rate15 = +$("rate").value === 15000;
   const jobs = [];
-  if (ord.length === 1) { const s = slots[ord[0]]; jobs.push({ bank: "A", s, tpl: "single", splits: null }); }
+  if (mode() !== "multi") {
+    const s = slots[ord[0]], nb = nBanks(), tailA = s.out.q.slice(NSAMP - 4, NSAMP);
+    for (let b = 0; b < nb; b++) { const qb = s.out.q.slice(b * NSAMP, (b + 1) * NSAMP);
+      if (LONG_TAIL_QUIRK) { if (b === 0) qb.fill(0, NSAMP - 4); if (b === nb - 1) qb.set(tailA, NSAMP - 4); }
+      jobs.push({ bank: "ABCD"[b], s, q: qb, tpl: `${mode()}_${"ABCD"[b]}`, splits: null, long: true }); }
+  } else if (ord.length === 1) { const s = slots[ord[0]]; jobs.push({ bank: "A", s, tpl: "single", splits: null }); }
   else { const sp = getSplits(); for (let b = 0; b < 4; b++) jobs.push({ bank: "ABCD"[b], s: slots[ord[Math.min(b, ord.length - 1)]], tpl: "ABCD"[b], splits: sp }); }
   built = [];
   const idx = $("indexed").checked, i0 = Math.max(0, +$("idxStart").value || 0);
   jobs.forEach((j, k) => {
-    const img = buildDisk({ tpl: j.tpl, name, q: j.s.out.q, root: j.s.root, loop: j.s.loopOn, S: j.s.S, E: j.s.out.E, rate15, splits: j.splits });
+    const q = j.q || j.s.out.q;
+    const img = buildDisk({ tpl: j.tpl, name, q, root: j.s.root, loop: j.s.loopOn, S: j.s.S, E: j.s.out.E, rate15, splits: j.splits, long: j.long });
     const chk = readDisk(img);
-    const sameAudio = chk.samples.every((v, i) => v === j.s.out.q[i]);
+    const sameAudio = chk.samples.every((v, i) => v === q[i]) && (!j.long || (chk.ENDg === j.s.out.E && chk.STg === 0));
     const ok = chk.ok && sameAudio && chk.name.trim() === name.trim() && chk.root === j.s.root;
     const fname = idx ? `DSKA${String(i0 + k).padStart(4, "0")}.QD` : `${name.trim().replace(/\s+/g, "_") || "SOUND"}_${j.bank}.qd`;
-    built.push({ fname, img, chk, ok, bank: j.bank, src: j.s.file.name });
+    built.push({ fname, img, chk, ok, bank: j.bank, src: j.s.file.name, long: j.long });
   });
   renderDisks(); $("dlAll").disabled = !built.length;
   log(`Built ${built.length} disk(s) for "${name}"` + (built.every(b => b.ok) ? " — all self-checks passed" : " — SELF-CHECK FAILED"));
@@ -670,10 +714,10 @@ function renderDisks() {
   built.forEach(b => { const d = b.chk; const el = document.createElement("div"); el.className = "disk";
     el.innerHTML = `<b>${b.fname}</b> <span class="pill ${b.ok ? "ok" : "bad"}">${b.ok ? "verified" : "check failed"}</span>
       <div class="note">Bank ${b.bank} · ${b.src}</div>
-      <div class="mono small">"${d.name}" · ${d.rate15 ? "15" : "30"} kHz · root ${noteName(d.root)}<br>${d.loopMode ? `loop len ${d.LP} · end ${d.END & 0x7FFF}` : "one-shot"}${b.bank !== "A" || built.length > 1 ? ` · splits ${d.splits.map(noteName).join("/")}` : ""}</div>
+      <div class="mono small">"${d.name}" · ${STRUCT[d.structure]} · ${d.rate15 ? "15" : "30"} kHz · root ${noteName(d.root)}<br>${b.long ? (d.loopMode ? `loop len ${d.LP} · end ${d.ENDg}` : `one-shot · end ${d.ENDg}`) : (d.loopMode ? `loop len ${d.LP} · end ${d.END & 0x7FFF}` : "one-shot")}${!b.long && built.length > 1 ? ` · splits ${d.splits.map(noteName).join("/")}` : ""}</div>
       <div style="margin-top:6px"><button class="dl">Download</button> <button class="pl">▶</button></div>`;
     el.querySelector(".dl").onclick = () => download(b.fname, b.img);
-    el.querySelector(".pl").onclick = () => playDisk(d);
+    el.querySelector(".pl").onclick = () => b.long ? playDisk(built[0].chk, built.map(x => x.chk)) : playDisk(d);
     w.appendChild(el); });
 }
 function download(name, bytes, type = "application/octet-stream") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
@@ -708,10 +752,19 @@ async function inspect(files) {
     if (!d.crcOk) { tr.innerHTML = `<td>${f.name}</td><td colspan="10"><span class="pill bad">${d.err || "not an S-10 disk"}</span></td>`; }
     else tr.innerHTML = `<td>${f.name}</td><td><span class="pill ${d.ok ? "ok" : "bad"}">${d.ok ? "ok" : "bad"}</span></td><td class="mono">${d.name}</td><td>${"ABCD"[d.bank] || d.bank}</td>
       <td>${STRUCT[d.structure] ?? d.structure}</td><td>${d.rate15 ? "15" : "30"} kHz</td><td>${noteName(d.root)}</td><td>${["off", "on", "mode 2", "mode 3"][d.loopMode]}</td>
-      <td class="mono">${d.ST} / ${d.LP} / ${d.END}</td><td>${d.splits.map(noteName).join(" / ")}</td><td><button>▶</button></td>`;
+      <td class="mono">${d.STg} / ${d.LP} / ${d.ENDg}</td><td>${d.splits.map(noteName).join(" / ")}</td><td><button>▶</button></td>`;
     const b = tr.querySelector("button"); if (b) b.onclick = () => playDisk(d);
     t.appendChild(tr); });
   $("insp").innerHTML = ""; $("insp").appendChild(t);
+  // long-sample sets: same name, AB or ABCD structure, one disk per bank
+  const groups = {};
+  rows.filter(r => r.d.crcOk && (r.d.structure === 4 || r.d.structure === 6)).forEach(r => (groups[r.d.name + "|" + r.d.structure] ??= []).push(r.d));
+  for (const g of Object.values(groups)) { const need = g[0].structure === 4 ? 2 : 4, set = [];
+    for (let k = 0; k < need; k++) set.push(g.find(x => x.bank === k));
+    const div = document.createElement("div"); div.className = "row"; div.style.marginTop = "8px";
+    if (set.every(Boolean)) { div.innerHTML = `<button>▶ Play long sample "${g[0].name.trim()}" (${STRUCT[g[0].structure]})</button>`; div.querySelector("button").onclick = () => playDisk(set[0], set); }
+    else div.innerHTML = `<span class="note">"${g[0].name.trim()}" (${STRUCT[g[0].structure]}): open all ${need} disks of the set to play it as one sound.</span>`;
+    $("insp").appendChild(div); }
 }
 
 /* =====================================================================
@@ -720,11 +773,11 @@ async function inspect(files) {
 let pickFor = null;
 const KEYMAP = "awsedftgyhujkolp;'"; let octave = 4;
 function wire() {
-  fillSplitSelects(); setSplits([47, 59, 71]); updateSplitUI();
+  fillSplitSelects(); setSplits([47, 59, 71]); updateModeUI(); updateSplitUI();
   $("addFiles").onclick = () => { pickFor = null; $("fileIn").click(); };
   $("fileIn").onchange = e => { const fs = [...e.target.files]; e.target.value = "";
     if (pickFor != null && fs[0]) { slots[pickFor] = { pending: true }; loadIntoSlot(pickFor, fs[0]); pickFor = null; } else addFiles(fs); renderSlots(); };
-  ["rate", "trim", "norm"].forEach(id => $(id).onchange = () => { slots.forEach(s => s && s.out && (s.loopOn = s.loopOn, prepare(s))); renderSlots(); drawKbd(); clearDisks(); });
+  ["rate", "trim", "norm", "mode"].forEach(id => $(id).onchange = () => { updateModeUI(); slots.forEach(s => s && s.out && prepare(s)); autoSplits(); renderSlots(); drawKbd(); clearDisks(); });
   ["dither", "xfade"].forEach(id => $(id).onchange = () => { slots.forEach(s => s && s.out && finalize(s)); renderSlots(); clearDisks(); });
   $("name").oninput = () => { $("name").value = sanitizeName($("name").value); clearDisks(); };
   $("autoSplit").onclick = () => { autoSplits(); drawKbd(); clearDisks(); };

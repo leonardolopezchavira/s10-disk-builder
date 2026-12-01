@@ -48,12 +48,13 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 | `0x0C–0x0D` | **END**, end point (word address); loop = [END−LP, END] | | Confirmed (W2, W3) |
 | `0x0E–0x0F` | **ALP**, auto-loop length | set = LP by the writer | Medium |
 | `0x10–0x11` | **AEN**, auto-loop end | set = END by the writer | Medium |
-| `0x12–0x13` | Changes with split structure (`42 20` vs `41 10` / `82`) | copied from template | Unknown, not needed |
+| `0x12` | **Address half flags**: high nibble = ST half (`4` = lower A/B, `8` = upper C/D); low nibble = END half (`1` = lower, `2` = upper) | `41` A/B banks; `82` C/D banks; `42` full ABCD (ST lower, END upper) | High (consistent across all 30+ disks); long-sample hardware test pending |
+| `0x13` | High nibble = AEN half (`1` = lower, `2` = upper) | `10`, `20` | High |
 | `0x1A` | `FF` on S-10-recorded samples only | `9B` / `FF` | Unknown, not needed |
 | `0x1E–0x20` | **Three split points** (highest key of each lower section, MIDI note) | default `2F 3B 47` = B2/B3/B4; M2Retest `28 36 44` = E2/F#3/G#4; W3 `2A 36 42` | Confirmed |
 
 - **Split points:** the S-10 stores the user's split points on disk A only (disks B–D keep the defaults). The writer puts them on all four disks, which works (W3).
-- **Addressing:** word addresses are global within a bank pair (A/C = `0000–7FFF`, B/D = `8000–FFFF`). The pair is taken from the template header.
+- **Addressing:** memory is 131,072 words: A = `0x00000–0x07FFF`, B = `0x08000–0x0FFFF`, C = `0x10000–0x17FFF`, D = `0x18000–0x1FFFF`. A point is stored as its low 16 bits, plus a half flag in `0x12` / `0x13` (lower = A/B, upper = C/D). So an ABCD sound ending at 131,071 is stored as END `FFFF` with `0x12` low nibble `2`. Every disk of a set carries the same points.
 - The remaining header bytes up to `0xA3` stay constant (envelope, level, tune and so on are not mapped yet; they're copied from the template).
 
 ## 5. Sample data
@@ -69,9 +70,10 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 - Verified: round-trip identical; new data is clean MFM; CRCs valid; W1–W3 load and play correctly
 
 ## 7. Open items
-1. Meaning of `0x05` = `8E` (alt scan, or manual vs auto loop), `0x12–0x13` and `0x1A`
-2. Hardware-test 15 kHz writing and AB/ABCD structures written by us (the format is known from T3b and M3/M4)
-3. Envelope, level, tune and other per-bank parameters
+1. Meaning of `0x05` = `8E` (alt scan, or manual vs auto loop) and `0x1A`
+2. Hardware-test 15 kHz writing and AB/ABCD structures written by us (test disks W4–W6)
+3. Whether the S-10 relocates the 4-sample tail on load (W4a/W5a vs W4b/W5b)
+4. Envelope, level, tune and other per-bank parameters
 
 ## Appendix: S-10 sysex (for Phase 2)
 From the S-10 web editor's code:

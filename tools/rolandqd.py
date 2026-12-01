@@ -104,7 +104,9 @@ def read_disk(path):
     return dict(crc_ok=crc_ok, name=bytes(bl[1][12:21]).decode('latin1'), header=h, block2=bytes(bl[1][7:7 + 0x44]),
                 bank=h[4] >> 4, structure=h[4] & 15, rate=15000 if h[5] & 1 else 30000, loop_mode=h[5] >> 6,
                 root=h[6], ST=w16(8), LP=w16(10), END=w16(12), ALP=w16(14), AEN=w16(16),
-                splits=list(h[0x1E:0x21]), samples=wave_from_block3(bl[2]))
+                splits=list(h[0x1E:0x21]), samples=wave_from_block3(bl[2]),
+                # global word addresses: 0x12 bit7 = ST in upper half (C/D), bit1 = END in upper half
+                ST_global=(0x10000 if h[0x12] & 0x80 else 0) + w16(8), END_global=(0x10000 if h[0x12] & 0x02 else 0) + w16(12))
 
 def build_block2(block2_payload, name):
     p = bytearray(block2_payload)                  # 0x44 bytes from A5, without CRC
@@ -142,7 +144,7 @@ def _info(path):
     loop = ["one-shot", "loop", "mode 2", "mode 3"][d['loop_mode']]
     print(f"{path}: CRC {'ok' if all(d['crc_ok']) else 'BAD ' + str(d['crc_ok'])} | \"{d['name']}\" | bank {'ABCD'[d['bank']] if d['bank'] < 4 else d['bank']} | "
           f"{STRUCTURES.get(d['structure'], d['structure'])} | {d['rate'] // 1000} kHz | root {note_name(d['root'])} | {loop} | "
-          f"ST {d['ST']} LP {d['LP']} END {d['END']} | splits {'/'.join(map(note_name, d['splits']))}")
+          f"ST {d['ST_global']} LP {d['LP']} END {d['END_global']} | splits {'/'.join(map(note_name, d['splits']))}")
 
 def _wav(path, out):
     d = read_disk(path)
