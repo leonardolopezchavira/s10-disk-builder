@@ -1,48 +1,162 @@
-# S-10 Disk Builder (app) — v0.5
+# S-10 Disk Builder (app): v0.5
 
-`app/index.html` is a single offline HTML file for Chrome. No install, no server, no MIDI: it produces `.qd` disk images to copy onto the Gotek's USB stick.
+`app/index.html` is one HTML file for Chrome. It operates offline. It does not need an installation, a server or MIDI. It makes `.qd` disk images. You copy these images to the USB stick of the Gotek.
 
-## What it does
-1. **Load up to 4 samples**: WAV (8/16/24/32-bit PCM, float) and AIFF / AIFF-C (8/16/24/32-bit, big- or little-endian `sowt`, 32/64-bit float); stereo is mixed to mono. Other formats Chrome can decode work as a fallback. Drag and drop or file picker.
-2. **Root note:** file metadata if present (WAV `smpl` chunk, AIFF `INST` base note; their loops are offered too), otherwise pitch detection (YIN, median of 7 frames), cross-checked against a note in the filename (`Piano_C3.wav`, `pad-F#2`, `bass_060`). Shows Hz and the cents offset. Always editable. Convention: C4 = MIDI 60 (matches the S-10 display).
-3. **Conversion:** optional leading-silence trim, optional normalize, Kaiser-windowed sinc resampling to 30 or 15 kHz, 12-bit quantization (optional TPDF dither). Length is capped at 32,764 samples per bank; one-shots get a 20 ms fade if cut.
-4. **Loop finding:** candidates start on rising zero crossings in the sustain. They are ranked by waveform-shape correlation across the seam (after [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer)), with a mild volume-difference penalty, a bonus for whole-period lengths (after [Loopino](https://github.com/brummer10/Loopino)) and a preference for longer loops. The top 6 distinct loops are offered, plus any loop in the WAV file. Start/end nudge buttons move to the previous/next zero crossing. Optional crossfade in ms (as in [LoopSeek](https://loopseek.app/)). Loops are written with the S-10 loop type **AUTO**, with its auto-loop points set to the app's loop, so the S-10 plays exactly the loop the app chose (a MANUAL loop makes the S-10 overwrite the end of bank A on load). The seam is written identically around the start and end, so either S-10 loop convention plays seamlessly.
-5. **Mode:** *Multisample* (1–4 samples, see Splits) or *Long sample*: one sound spread across 2 disks (**AB**, up to 2.18 s at 30 kHz / 4.37 s at 15 kHz) or 4 disks (**ABCD**, up to 4.37 s / 8.74 s). Long-sample mode uses the first loaded slot, finds loops anywhere in the sound (loop length ≤ 65,535 samples), and writes global addresses with the half flags (see format spec). The inspector can play a complete AB/ABCD set as one sound.
-6. **Splits:** 1 sample → a single Bank A disk. 2 samples → a **2-disk A/B split set** (one split point). 3–4 samples → a 4-disk A/B/C/D split set. Samples are sorted low to high by root. Split points are auto-set midway between roots, and editable from the dropdowns or by dragging the handles in the coloured zone bar above the keyboard (snaps to keys; splits cannot cross). With 3 samples, bank D is a copy of bank C and its split point is parked at G7.
-7. **Preview:** an on-screen keyboard (C1–C7, S-10 range C2–C6 highlighted, coloured by zone) and the computer keyboard play the *converted 12-bit data* at the S-10 rate, with loops and key-follow pitch.
-8. **Audio & sound parameters** (per sample, after Espen Kraft's editor): drag on the waveform to select, then *Reverse*, *Normalize*, *Fade in*, *Fade out*, *Silence*, *Gain* (−24…+12 dB) or *Trim to selection* (ops apply to the whole sound when nothing is selected). Sound parameters: bank tune, loop tune, scan mode (FWD/ALT/BWD), key follow, pitch bend, vibrato, envelope (vel sens, rates 1–4, levels 1–3) and dynamics (dyn sense, auto-bend rate/depth), written into the disk. A live **envelope graph** (as in the S-10 manual: Key ON → R1 → P1 → R2 → P2 → R3 → P3 held → Key OFF → R4) redraws as the sliders move; its time axis is illustrative (fixed, square-root compressed), not the S-10's exact timing.
-9. **Build:** writes `.qd` images from embedded S-10 templates, audio zeroed: T5 (single disk), M5_A–B (A/B split), M2Retest_A–D (A/B/C/D split), M3/M4 (AB/ABCD long samples). Each disk is **self-verified** by reading it back (CRCs, name, root, every sample). Downloads singly or as a zip. Optional Gotek indexed names (`DSKA0000.QD`…).
-10. **Library (Phase 2):** opens S-10 sound files — `.syx`, `.mid` (sysex inside a MIDI file) and `.qd` disks, singly or a whole folder. Disks of one set are grouped into one sound. For each sound it shows name, source, structure, disk count (and missing banks), rate, roots and loop type, and can:
-   - **play it on the keyboard** with its own splits, roots, rates and loops (🎹);
-   - **edit** name, root per voice, loop type (switching manual → auto keeps the loop in use and avoids the bank-A click in long sounds), split points, the same audio tools and sound parameters per voice; everything else is kept exactly; edits can be reverted;
-   - **convert to disks** (one sound, or *Convert all* to a zip) — every parameter copied exactly from the sysex, each disk self-verified;
-   - **export `.syx`** (also from disks, in the L-series layout) and **WAV** (one per voice).
+The app is also live at https://leonardolopezchavira.github.io/s10-disk-builder/.
 
-11. **Interface:** Michroma font (embedded, works offline), colours from an 80s synthwave palette (zones A–D pink / teal / salmon / steel blue, teal buttons), a **dark / light mode** button in the header (the choice is remembered), and an adaptive layout: cards reflow to the window width and long values wrap instead of overlapping.
+## Functions
 
-## Verification done
-- The JS writer reproduces the hardware-verified W3 disks **byte-for-byte** (all four disks).
-- JS-built single and split disks validate with the Python reader; only the intended header fields differ from W3.
-- Engine tests: pitch on synthetic tones accurate to <0.1 Hz; the resampler preserves pitch; loop finder results:
-  - static organ tone: 500 ms loop
-  - vibrato tone: 800 ms loop (4 vibrato cycles)
-  - decaying tone: shorter loops near the end
-- UI smoke test (jsdom): 3 WAVs load, roots detected from pitch + filename, splits auto-set, 4 disks build and self-verify at 30 and 15 kHz.
+### 1. Load samples
+- The app loads up to 4 samples.
+- WAV: 8, 16, 24 or 32-bit PCM, or float.
+- AIFF and AIFF-C: 8, 16, 24 or 32-bit, big-endian or little-endian (`sowt`), or 32-bit or 64-bit float.
+- The app mixes stereo files to mono.
+- Chrome can decode some other formats. The app uses Chrome for these formats.
+- To load a file, drop it on a slot or click the slot.
 
-## Confirmed on hardware
-- Sysex conversion: Roland L-series Piano 1 (A/B/C/D, mixed 15/30 kHz), Strings (A/B), MusicBox1 (AB), Snare (single bank B) — X1–X4, 2026-12-18; the app's output is byte-identical to these
-- Single disks, one-shot and looped; 2-disk A/B split sets (W9); 4-disk A/B/C/D split sets (W1–W3, W8, user-built sets)
-- Long-sample AB / ABCD sets, one-shot and looped (W4b, W5b, W7)
-- 15 kHz, from a real-world long sample: "PAINVRS", 4-disk ABCD, 8.7 s (2026-12-18)
+### 2. Root note
+The app finds the root note in this sequence:
+1. The file data: the WAV `smpl` chunk or the AIFF `INST` base note. The app also shows the loops from these chunks.
+2. Pitch detection: YIN, the median of 7 frames.
+3. A note in the file name, for example `Piano_C3.wav`, `pad-F#2` or `bass_060`. The app uses this note to make sure that the pitch result is correct.
+
+The app shows the frequency in Hz and the difference in cents. You can always change the root note. C4 is MIDI note 60, as on the S-10 display.
+
+### 3. Conversion
+1. The app can remove the silence at the start (optional).
+2. The app can normalize the sound (optional).
+3. The app resamples the sound to 30 kHz or 15 kHz with a Kaiser-windowed sinc filter.
+4. The app quantizes the sound to 12 bits. TPDF dither is optional.
+
+The maximum length is 32,764 samples for each bank. If the app cuts a one-shot sound, it adds a 20 ms fade.
+
+### 4. Loop search
+- Each loop candidate starts on a rising zero crossing in the sustain part.
+- The app compares the shape of the waveform at the two sides of the loop seam. This method comes from [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer).
+- A large difference in level decreases the score of a loop.
+- A loop length that is a whole number of periods increases the score. This method comes from [Loopino](https://github.com/brummer10/Loopino).
+- The app prefers longer loops.
+- The app shows the 6 best loops that are different, and the loop from the WAV file if there is one.
+- The start and end buttons move a loop point to the previous or next zero crossing.
+- An optional crossfade (in ms) is available, as in [LoopSeek](https://loopseek.app/).
+
+The app writes all loops with the S-10 loop type **AUTO**. It sets the auto-loop points to its own loop. Thus the S-10 plays the loop that the app selected.
+
+> **Note:** Do not use the loop type MANUAL for long sounds. With MANUAL, the S-10 writes over the end of bank A when it loads the disk. This causes a click.
+
+The app writes the same data around the loop start and the loop end. Thus the loop plays without a click with the two S-10 loop conventions.
+
+### 5. Mode
+- **Multisample:** 1 to 4 samples. Refer to "Split points".
+- **Long sample:** one sound on 2 disks or 4 disks:
+  - **AB:** up to 2.18 s at 30 kHz, or 4.37 s at 15 kHz.
+  - **ABCD:** up to 4.37 s at 30 kHz, or 8.74 s at 15 kHz.
+
+In *Long sample* mode, the app uses the first loaded slot. It searches for loops in all of the sound. The maximum loop length is 65,535 samples. The app writes global addresses and the half flags (refer to the format specification). The inspector can play a full AB or ABCD set as one sound.
+
+### 6. Split points
+- 1 sample: one Bank A disk.
+- 2 samples: a **2-disk A/B split set** with one split point.
+- 3 or 4 samples: a 4-disk A/B/C/D split set.
+
+The app sorts the samples from the lowest root to the highest root. It sets each split point halfway between two roots. To change a split point, use the menus or drag the handles in the colored bar above the keyboard. The handles move to the nearest key. One split point cannot move past another split point.
+
+With 3 samples, bank D is a copy of bank C. Its split point is G7.
+
+### 7. Preview
+The keyboard shows C1 to C7. The S-10 range (C2 to C6) is highlighted. Each zone has its own color. You can play the keyboard with the mouse or with the computer keyboard.
+
+The preview plays the *converted 12-bit data* at the S-10 sample rate. It uses the loops and the key-follow pitch.
+
+### 8. Audio tools and sound parameters
+These functions come from the editor of Espen Kraft. They are available for each sample.
+
+**Audio tools:** Drag on the waveform to select a part of the sound. Then use one of these tools: *Reverse*, *Normalize*, *Fade in*, *Fade out*, *Silence*, *Gain* (−24 to +12 dB) or *Trim to selection*. If there is no selection, the tool changes all of the sound.
+
+**Sound parameters:** The app writes these parameters to the disk:
+- Bank tune, loop tune
+- Scan mode (FWD, ALT, BWD)
+- Key follow, pitch bend, vibrato
+- Envelope: velocity sensitivity, rates 1 to 4, levels 1 to 3
+- Dynamics: dynamics sensitivity, auto-bend rate, auto-bend depth
+
+A live **envelope graph** shows the envelope as in the S-10 manual: Key ON, R1, P1, R2, P2, R3, P3 (hold), Key OFF, R4. The graph changes when you move a slider.
+
+> **Note:** The time axis of the graph is only an example. It does not show the exact timing of the S-10.
+
+### 9. Build
+- The app writes `.qd` images from S-10 templates that it contains. The templates have no audio data:
+  - T5: single disk
+  - M5_A to M5_B: A/B split set
+  - M2Retest_A to M2Retest_D: A/B/C/D split set
+  - M3 and M4: AB and ABCD long samples
+- The app reads each disk again to make sure that it is correct. It examines the CRCs, the name, the root and each sample.
+- You can download each disk or a zip file of all the disks.
+- Gotek indexed names (`DSKA0000.QD` and up) are optional.
+
+### 10. Library (Phase 2)
+The Library opens S-10 sound files: `.syx`, `.mid` (sysex in a MIDI file) and `.qd` disks. You can open one file or a full folder. The app puts the disks of one set into one sound.
+
+For each sound, the app shows the name, the source, the structure and the number of disks. It also shows missing banks, the rate, the roots and the loop type. You can do these tasks:
+- **Play the sound on the keyboard** (🎹). The app uses the splits, roots, rates and loops of the sound.
+- **Edit the sound:**
+  - Name, root of each voice, loop type, split points
+  - The same audio tools and sound parameters as the builder, for each voice
+
+  The app keeps all other data. If you change the loop type from manual to auto, the app keeps the current loop. This prevents the bank-A click in long sounds. You can undo all edits with *Revert*.
+- **Convert to disks:** one sound, or all sounds to a zip file (*Convert all*). The app copies each parameter exactly from the sysex. It reads each disk again to make sure that it is correct.
+- **Export `.syx`** (also from disks, in the L-series layout) and **WAV** (one file for each voice).
+
+### 11. Interface
+- Font: Michroma. The app contains the font, thus it operates offline.
+- Colors come from an 80s synthwave palette:
+  - Zones A to D: pink, teal, salmon, steel blue
+  - Buttons and check boxes: teal
+- A button in the header changes between **dark mode** and **light mode**. The app keeps your selection.
+- The layout adapts to the width of the window. The cards move to new rows. Long values go to a new line. They do not go over other text.
+
+## Tests in software
+- The JavaScript writer makes the W3 disks again, and they are the same **byte for byte** (all four disks). We tested W3 on the S-10.
+- The Python reader examined the single disks and split disks from the JavaScript writer. Only the header fields that we changed are different from W3.
+- Engine tests:
+  - Pitch detection on synthetic tones: the error is less than 0.1 Hz.
+  - The resampler keeps the pitch.
+  - Loop search results: a static organ tone gives a 500 ms loop. A vibrato tone gives an 800 ms loop (4 vibrato cycles). A tone that decays gives shorter loops near the end.
+- Interface test (jsdom): the app loads 3 WAV files. It finds the roots from the pitch and the file names. It sets the split points. It builds 4 disks and reads them again correctly, at 30 kHz and at 15 kHz.
+- Layout test (Chrome): no text goes outside its card at window widths from 420 px to 1600 px.
+
+## Tests on the S-10
+- Sysex conversion of Roland L-series sounds (X1 to X4, 2026-12-18):
+  - Piano 1 (A/B/C/D, mixed 15 kHz and 30 kHz)
+  - Strings (A/B)
+  - MusicBox1 (AB)
+  - Snare (single bank B)
+
+  The output of the app is the same byte for byte as these disks.
+- Single disks, one-shot and looped.
+- 2-disk A/B split sets (W9).
+- 4-disk A/B/C/D split sets (W1 to W3, W8, and sets that the user made).
+- Long-sample AB and ABCD sets, one-shot and looped (W4b, W5b, W7).
+- 15 kHz with a real long sample: "PAINVRS", 4-disk ABCD, 8.7 s (2026-12-18).
 
 ## Known limits (v0.5)
-- The keyboard preview doesn't simulate the envelope, vibrato or tuning; it plays the raw sample with its loop
-- Loop points can't yet be dragged on the waveform (builder: candidates + nudge buttons; library: kept from the file)
-- Loop length is limited to 65,535 samples (the S-10 itself allows longer; its extra bit isn't mapped yet)
+- The keyboard preview does not apply the envelope, the vibrato or the tuning. It plays the sample and its loop only.
+- You cannot drag loop points on the waveform. In the builder, use the loop candidates and the start and end buttons. In the Library, the app keeps the loop points from the file.
+- The maximum loop length is 65,535 samples. The S-10 can use longer loops, but we did not find the extra address bit.
 
-## Making a release
-Releases are built on GitHub by `.github/workflows/release.yml`:
-1. Update the version label in the app header (`app/index.html`, e.g. `v0.6`) and add notes as `docs/releases/v0.6.0.md`; commit to `main`.
-2. On GitHub: **Actions → Release → Run workflow**, type `0.6.0`. The workflow runs the format tests, checks the header shows `v0.6`, creates the tag and the release, and attaches `S10_Disk_Builder.html`.
+## Make a release
+The workflow `.github/workflows/release.yml` builds releases on GitHub.
 
-A release created by hand on GitHub also gets `S10_Disk_Builder.html` attached automatically.
+1. In `app/index.html`, change the version label in the header, for example to `v0.6`.
+2. Write the release notes in `docs/releases/v0.6.0.md`.
+3. Commit the changes to `main`.
+4. On GitHub, go to **Actions → Release → Run workflow**.
+5. Type the version number, for example `0.6.0`, and start the workflow.
+
+The workflow does these steps:
+1. It runs the format tests.
+2. It makes sure that the header shows `v0.6`.
+3. It makes the tag and the release.
+4. It attaches `S10_Disk_Builder.html` to the release.
+
+If you make a release manually on GitHub, the workflow also attaches `S10_Disk_Builder.html` to it.

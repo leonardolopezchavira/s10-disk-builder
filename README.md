@@ -1,38 +1,59 @@
 # S-10 Disk Builder
 
-Turn up to four WAV samples into **Roland S-10 Quick Disk images** (`.qd`) for a Gotek floppy emulator, ready to load on the synth. No sampling through the input, no sysex transfers, no saving bank by bank.
+The S-10 Disk Builder makes **Roland S-10 Quick Disk images** (`.qd`) from one to four WAV or AIFF samples. You copy the images to a Gotek floppy emulator and load them on the S-10. You do not sample through the S-10 input, send sysex or save each bank on the S-10.
 
-The disk format was reverse-engineered from disks saved by a real S-10, and every part the app writes has been confirmed by loading disks on the hardware: names, single sounds, loops and 4-disk split multisamples.
+We found the disk format from disks that a real S-10 saved. We tested each part that the app writes on the S-10: names, single sounds, loops, split sets and long samples.
 
-## Using the app
+## Open the app
 
-Download **`S10_Disk_Builder.html`** from the [latest release](https://github.com/leonardolopezchavira/s10-disk-builder/releases/latest), or use **`app/index.html`** from the repository, and open it in Chrome (double-click it; it works offline). Or open it online at **https://leonardolopezchavira.github.io/s10-disk-builder/** (always the latest version on `main`).
+The app is live at **https://leonardolopezchavira.github.io/s10-disk-builder/**. This page always shows the latest version on the `main` branch. Use Chrome.
 
-1. Set the name (9 characters) and sample rate (30 kHz ≈ 1.09 s, or 15 kHz ≈ 2.18 s per bank).
-2. Drop in 1–4 WAVs. The root note is detected automatically (WAV metadata, pitch detection, filename); loops are found automatically, with alternatives to audition.
-3. With 2–4 samples, set the split points (auto-set midway between roots). Play the keyboard to hear the converted 12-bit result.
-4. **Build .qd disks**, download, and copy to the Gotek's USB stick. Each disk is verified by reading it back before download.
+To use the app offline, do one of these steps:
+- Download **`S10_Disk_Builder.html`** from the [latest release](https://github.com/leonardolopezchavira/s10-disk-builder/releases/latest).
+- Use **`app/index.html`** from this repository.
 
-1 sample → one Bank A disk. 2 samples → a 2-disk **A/B** split set. 3–4 samples → a 4-disk **A/B/C/D** set. *Long sample* mode spreads one sound over 2 or 4 disks.
+Then open the file in Chrome. The app does not need an installation or an internet connection.
 
-The **Library** section opens S-10 sysex libraries (`.syx`, `.mid`) and `.qd` disks: play them on the keyboard, edit name/roots/loop type/splits, and convert them to disks (singly or a whole folder), or export `.syx` / WAV.
+## Make a set of disks
 
-Details: [docs/disk-builder.md](docs/disk-builder.md)
+1. Type the name (9 characters).
+2. Select the sample rate: 30 kHz (1.09 s for each bank) or 15 kHz (2.18 s for each bank).
+3. Drop one to four WAV or AIFF files on the sample slots.
+4. Examine the root note of each sample. The app finds the root note from the file data, the pitch or the file name. You can change it.
+5. Listen to the loop of each sample. The app finds loops automatically and shows alternative loops.
+6. If you have two or more samples, examine the split points. You can drag them on the keyboard bar.
+7. Play the keyboard to hear the 12-bit result.
+8. Click **Build .qd disks**. The app reads each disk again to make sure that it is correct.
+9. Download the disks and copy them to the USB stick of the Gotek.
 
-## Repository layout
+The number of samples sets the number of disks:
+
+| Samples | Disks |
+|---|---|
+| 1 | One Bank A disk |
+| 2 | A 2-disk **A/B** split set |
+| 3 or 4 | A 4-disk **A/B/C/D** split set |
+| 1, in *Long sample* mode | One sound on 2 disks (AB) or 4 disks (ABCD) |
+
+The **Library** section opens S-10 sound files (`.syx`, `.mid`) and `.qd` disks. You can play these sounds on the keyboard and edit them. You can convert one sound or a full folder to disks. You can also export `.syx` and WAV files.
+
+For more data, refer to [docs/disk-builder.md](docs/disk-builder.md).
+
+## Repository contents
 
 | Path | Contents |
 |---|---|
-| `app/` | The Disk Builder web app (single self-contained HTML file) |
-| `tools/rolandqd.py` | Python reader/writer for S-10 `.qd` images, with a small CLI (`info`, `wav`) |
-| `tools/s10syx.py` | Reads S-10 `.syx` / `.mid` sound files and converts them to `.qd` exactly (CLI: `info`, `toqd`) |
-| `tools/make_templates.py` | Regenerates the S-10 template disks embedded in the app |
-| `tools/make_test_signals.py` | Regenerates the bit-exact test signals (WAV + sysex) |
-| `tests/` | Regression tests against the real S-10 disks (`python tests/test_format.py`) |
-| `docs/` | [Format spec](docs/format-spec.md), [test protocol](docs/test-protocol.md), [app notes](docs/disk-builder.md), [roadmap](docs/roadmap.md) |
-| `test-data/phase0/` | Disks saved by a real S-10 during format discovery, plus the blank image |
-| `test-data/writer/` | Disks written by this project and confirmed on the S-10 |
-| `test-data/signals/` | Test signals used to make the Phase 0 disks |
+| `app/` | The Disk Builder web app (one self-contained HTML file) |
+| `tools/rolandqd.py` | Python reader and writer for S-10 `.qd` images, with a small command-line tool (`info`, `wav`) |
+| `tools/s10syx.py` | Python tool that reads S-10 `.syx` and `.mid` sound files and converts them to exact `.qd` images (`info`, `toqd`) |
+| `tools/make_templates.py` | Makes the S-10 template disks that the app contains |
+| `tools/make_test_signals.py` | Makes the bit-exact test signals (WAV and sysex) |
+| `tests/` | Regression tests against the disks that the S-10 saved (`python tests/test_format.py`) |
+| `docs/` | [Format specification](docs/format-spec.md), [test protocol](docs/test-protocol.md), [app notes](docs/disk-builder.md), [roadmap](docs/roadmap.md), [writing style](docs/writing-style.md) |
+| `docs/releases/` | Release notes |
+| `test-data/phase0/` | Disks that a real S-10 saved during the format research, and the blank image |
+| `test-data/writer/` | Disks that this project wrote and that we tested on the S-10 |
+| `test-data/signals/` | Test signals for the Phase 0 disks |
 
 ## Python tools
 
@@ -45,18 +66,18 @@ python tests/test_format.py
 
 ## Hardware
 
-Tested on a Roland S-10 with a Gotek running Quick Disk firmware (`.qd` images in the FlashFloppy/HxC QD format). The S-10, MKS-100 and S-220 share the same sampling architecture, so the format may also apply to them, but only the S-10 has been tested.
+We tested the app on a Roland S-10 with a Gotek. The Gotek has Quick Disk firmware (`.qd` images in the FlashFloppy/HxC QD format). The MKS-100 and the S-220 have the same sampling architecture as the S-10. Thus the format can also apply to them, but we did not test them.
 
 ## Credits
 
-- **HxC QuickDisk Toolkit** by Jean-François Del Nero ([jfdelnero/HXCFE_QuickDisk_Toolkit](https://github.com/jfdelnero/HXCFE_QuickDisk_Toolkit), GPL v2 or later): reference for the `.qd` container, MFM encoding, sync words and CRC. Reimplemented here; this project's sample packing and parameter map correct and extend its Roland notes.
-- **FlashFloppy** by Keir Fraser: the Gotek Quick Disk firmware.
-- Loop-finding approach informed by [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer), [Loopino](https://github.com/brummer10/Loopino), [LoopSeek](https://loopseek.app/), [aloop](https://github.com/brummer10/aloop), [LoopMyWav](https://github.com/ecashin/LoopMyWav) and [PyMusicLooper](https://github.com/arkrow/PyMusicLooper).
-- Interface font: [Michroma](https://github.com/googlefonts/Michroma-font) by The Michroma Project Authors, SIL Open Font License 1.1 (`app/fonts/Michroma-OFL.txt`), embedded in the app.
-- S-10 sysex address map cross-checked against Espen Kraft's S-10 web editor and the S-10 Manager tech notes (sgroup.ca).
+- **HxC QuickDisk Toolkit** by Jean-François Del Nero ([jfdelnero/HXCFE_QuickDisk_Toolkit](https://github.com/jfdelnero/HXCFE_QuickDisk_Toolkit), GPL v2 or later). This toolkit was the reference for the `.qd` container, the MFM encoding, the sync words and the CRC. This project has its own code. Its sample packing and parameter map correct and extend the Roland notes of the toolkit.
+- **FlashFloppy** by Keir Fraser: the Quick Disk firmware for the Gotek.
+- The loop search uses ideas from [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer), [Loopino](https://github.com/brummer10/Loopino), [LoopSeek](https://loopseek.app/), [aloop](https://github.com/brummer10/aloop), [LoopMyWav](https://github.com/ecashin/LoopMyWav) and [PyMusicLooper](https://github.com/arkrow/PyMusicLooper).
+- Interface font: [Michroma](https://github.com/googlefonts/Michroma-font) by The Michroma Project Authors, SIL Open Font License 1.1 (`app/fonts/Michroma-OFL.txt`). The app contains this font.
+- We compared the S-10 sysex address map with the S-10 web editor of Espen Kraft and the S-10 Manager technical notes (sgroup.ca).
 
-Roland and S-10 are trademarks of Roland Corporation. This project is not affiliated with Roland. No Roland firmware or manuals are included.
+Roland and S-10 are trademarks of Roland Corporation. This project has no connection with Roland. This repository does not contain Roland firmware or manuals.
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later. Refer to [LICENSE](LICENSE).
