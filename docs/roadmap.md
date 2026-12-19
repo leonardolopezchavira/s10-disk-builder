@@ -21,15 +21,16 @@ A single offline HTML app for Chrome; see [disk-builder.md](disk-builder.md).
 | 1.9 | 2-disk A/B split for two samples | done; confirmed on hardware (W9) |
 | 1.10 | Bank tune, envelope, level editing | needs parameter mapping |
 
-## Phase 2: sysex libraries
-| # | Feature |
-|---|---|
-| 2.1 | Import `.syx` S-10 dumps (vintage libraries), parse banks and parameters |
-| 2.2 | Waveform view and audition at S-10 rate and bit depth |
-| 2.3 | Edit loop points, root, splits, trim, normalize; replace a bank with a WAV |
-| 2.4 | Convert to `.qd` (reuses the Phase 1 writer) |
-| 2.5 | `.qd` → sysex / WAV export for archiving |
-| 2.6 | Batch-convert a library folder |
+## Phase 2: sysex libraries (in progress)
+| # | Feature | Status |
+|---|---|---|
+| 2.1 | Read `.syx` / `.mid` S-10 files (DT1 or handshake DAT), banks and all parameters | done |
+| 2.2 | Audition on the keyboard at S-10 rate, with the sound's own splits, roots and loops | done |
+| 2.3 | Edit name, roots, loop type, splits (all other settings kept) | done |
+| 2.3b | Edit loop points on a waveform; replace a bank with a WAV | next |
+| 2.4 | Exact conversion to `.qd` (every parameter copied) | done; confirmed on hardware (X1–X4) |
+| 2.5 | `.qd` → `.syx` / WAV export | done |
+| 2.6 | Batch-convert a library folder | done |
 
 ## Hardware test loop
 Copy the built disks to the Gotek USB stick, load them on the S-10, play across the splits, check the loops, and log the result as a GitHub issue (one per milestone).

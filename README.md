@@ -13,7 +13,9 @@ Open **`app/index.html`** in Chrome (double-click it; it works offline). Or, onc
 3. With 2–4 samples, set the split points (auto-set midway between roots). Play the keyboard to hear the converted 12-bit result.
 4. **Build .qd disks**, download, and copy to the Gotek's USB stick. Each disk is verified by reading it back before download.
 
-1 sample → one Bank A disk. 2–4 samples → a 4-disk **A/B/C/D** split set (load all four on the S-10 as one set).
+1 sample → one Bank A disk. 2 samples → a 2-disk **A/B** split set. 3–4 samples → a 4-disk **A/B/C/D** set. *Long sample* mode spreads one sound over 2 or 4 disks.
+
+The **Library** section opens S-10 sysex libraries (`.syx`, `.mid`) and `.qd` disks: play them on the keyboard, edit name/roots/loop type/splits, and convert them to disks (singly or a whole folder), or export `.syx` / WAV.
 
 Details: [docs/disk-builder.md](docs/disk-builder.md)
 
@@ -23,6 +25,7 @@ Details: [docs/disk-builder.md](docs/disk-builder.md)
 |---|---|
 | `app/` | The Disk Builder web app (single self-contained HTML file) |
 | `tools/rolandqd.py` | Python reader/writer for S-10 `.qd` images, with a small CLI (`info`, `wav`) |
+| `tools/s10syx.py` | Reads S-10 `.syx` / `.mid` sound files and converts them to `.qd` exactly (CLI: `info`, `toqd`) |
 | `tools/make_templates.py` | Regenerates the S-10 template disks embedded in the app |
 | `tools/make_test_signals.py` | Regenerates the bit-exact test signals (WAV + sysex) |
 | `tests/` | Regression tests against the real S-10 disks (`python tests/test_format.py`) |

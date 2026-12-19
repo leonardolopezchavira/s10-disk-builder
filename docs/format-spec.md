@@ -74,10 +74,16 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 1. Meaning of `0x1A`
 2. Envelope, level, tune and other per-bank parameters
 
-## Appendix: S-10 sysex (for Phase 2)
+## Appendix: S-10 sysex
 From the S-10 web editor's code:
 - Roland DT1: `F0 41 dev 10 12 aH aM aL data… ck F7`; checksum = (128 − Σ(addr+data) mod 128) mod 128
 - Enter dump mode: DT1 to `00 10 02` with value `00`
 - Wave data per bank: A `02 00 00`, B `06 00 00`, C `0A 00 00`, D `0E 00 00` (7-bit addressing, 65,536 bytes per bank)
 - Sample packing: 12-bit two's complement, 2 bytes per sample: `0aaaaaaa 0bbbbb00`
 - Wave parameters at `01 00 00` (nibble-packed; name 0–8, structure at 0x09, dest bank at 0x0A, loop mode at 0x0C, …); performance parameters at `01 08 00`
+
+**Sound files (Roland L-series layout, confirmed by exact conversion):**
+- Wave data: DT1 packets of 128 bytes; bank b at linear address `(0x02 << 14) + b × 0x10000` (aH `02–05` A, `06–09` B, `0A–0D` C, `0E–11` D)
+- Wave parameters `01 00 00`: one 73-byte **voice** per independently played part = name (9), structure, bank, then disk header bytes `0x05–0x23` as (low, high) nibble pairs. Joined structures (AB/CD/ABCD) have one voice, splits one per bank. 4-voice files send voices 1–2 at `01 00 00` and voices 3–4 at `01 00 52`; each voice states its own bank
+- Performance `01 08 00`: 40 nibbles = disk header bytes `0x24–0x37`
+- So a sysex sound maps onto disks exactly: header `0x04` = bank << 4 | structure, `0x05–0x37` from the voice and performance blocks, `0x38–0xA3` constant

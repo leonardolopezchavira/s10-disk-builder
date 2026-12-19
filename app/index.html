@@ -101,6 +101,7 @@ table.insp th{color:var(--dim);font-weight:600}
     <div class="sp"></div>
     <div class="note">Drag the handles in the coloured bar to move splits · Play: click keys, or computer keys <span class="mono">A W S E D F T G Y H U J K</span> · <span class="mono">Z/X</span> octave · octave <span id="octLbl" class="mono"></span></div>
   </div>
+  <div id="libBanner" class="note" style="margin:4px 0"></div>
   <canvas id="kbd" width="1200" height="150"></canvas>
   <div class="hint" id="zoneInfo"></div>
 </section>
@@ -118,10 +119,15 @@ table.insp th{color:var(--dim);font-weight:600}
 </section>
 
 <section>
-  <h2>Inspect existing .qd disks</h2>
-  <div class="row"><button id="inspBtn">Open .qd files…</button><input type="file" id="inspIn" accept=".qd,.QD" multiple hidden>
-  <span class="note">Reads any S-10 disk image: name, bank, structure, rate, root, loop, splits. Click ▶ to hear it.</span></div>
-  <div id="insp"></div>
+  <h2>5 · Library: S-10 sysex &amp; disks</h2>
+  <div class="row">
+    <button id="libFiles">Open files…</button><input type="file" id="libIn" accept=".syx,.mid,.midi,.qd,.QD" multiple hidden>
+    <button id="libFolder">Open folder…</button><input type="file" id="libDir" webkitdirectory multiple hidden>
+    <span class="note">S-10 <span class="mono">.syx</span> / <span class="mono">.mid</span> sound files and <span class="mono">.qd</span> disks. Sets of disks are grouped into one sound.</span>
+    <div class="sp"></div>
+    <button id="libAll" disabled>Convert all to disks (.zip)</button> <button id="libClear" disabled>Clear</button>
+  </div>
+  <div id="libList" style="margin-top:8px"></div>
 </section>
 
 <div id="log" class="mono"></div>
@@ -714,7 +720,9 @@ function startVoice(note, si) {
   src.start(); return { src, gn };
 }
 function stopVoice(v) { if (!v) return; const c = ctx(), t = c.currentTime; v.gn.gain.setTargetAtTime(0, t, 0.06); v.src.stop(t + 0.4); }
-function noteOn(note) { const si = zoneOf(note); if (si < 0) return; noteOff(note); voices.set(note, startVoice(note, si)); held.add(note); drawKbd(held); }
+function noteOn(note) {
+  if (libPlay >= 0 && library[libPlay]) { noteOff(note); voices.set(note, startLibVoice(library[libPlay], note)); held.add(note); drawKbd(held); return; }
+  const si = zoneOf(note); if (si < 0) return; noteOff(note); voices.set(note, startVoice(note, si)); held.add(note); drawKbd(held); }
 function noteOff(note) { stopVoice(voices.get(note)); voices.delete(note); held.delete(note); drawKbd(held); }
 function playNote(note, si, dur) { const v = startVoice(note, si); if (v) setTimeout(() => stopVoice(v), dur * 1000); }
 function playDisk(d, set) {        // set: optional array of disks (AB/ABCD) played as one sound
@@ -792,33 +800,248 @@ function makeZip(files) {
 }
 
 /* =====================================================================
-   INSPECTOR
+   LIBRARY: S-10 sysex (.syx / .mid) and disk (.qd) sounds: browse, play, edit, convert
    ===================================================================== */
 const STRUCT = { 0: "A", 1: "B", 2: "C", 3: "D", 4: "AB", 5: "CD", 6: "ABCD", 7: "A/B", 8: "C/D", 9: "AB/CD", 10: "A/B/C/D" };
-async function inspect(files) {
-  const rows = [];
-  for (const f of files) { const img = new Uint8Array(await f.arrayBuffer()); let d;
-    try { d = readDisk(img); } catch (e) { d = { ok: false, err: e.message }; }
-    rows.push({ f, d }); }
+const STRUCT_BANKS = { 0: [0], 1: [1], 2: [2], 3: [3], 4: [0, 1], 5: [2, 3], 6: [0, 1, 2, 3], 7: [0, 1], 8: [2, 3], 9: [0, 1, 2, 3], 10: [0, 1, 2, 3] };
+const JOINED = st => st === 4 || st === 5 || st === 6;
+let library = [], libSel = -1, libPlay = -1;
+
+function syxMessages(u8) {
+  const out = []; let cur = null;
+  for (const b of u8) {
+    if (b === 0xF0) cur = [b];
+    else if (cur) { if (b & 0x80 && b !== 0xF7) { cur = null; continue; } cur.push(b); if (b === 0xF7) { out.push(cur); cur = null; } }
+  }
+  return out;
+}
+function smfSysex(u8) {               // sysex events out of a Standard MIDI File
+  const out = []; let i = 14;
+  const vlq = p => { let v = 0, b; do { b = u8[p++]; v = (v << 7) | (b & 0x7F); } while (b & 0x80); return [v, p]; };
+  while (i + 8 <= u8.length && String.fromCharCode(u8[i], u8[i + 1], u8[i + 2], u8[i + 3]) === "MTrk") {
+    const ln = ((u8[i + 4] << 24) | (u8[i + 5] << 16) | (u8[i + 6] << 8) | u8[i + 7]) >>> 0; let p = i + 8, status = 0; const end = p + ln;
+    while (p < end) { [, p] = vlq(p); const b = u8[p];
+      if (b === 0xF0 || b === 0xF7) { const [n, p2] = vlq(p + 1); if (b === 0xF0) out.push(0xF0); for (let k = 0; k < n; k++) out.push(u8[p2 + k]); p = p2 + n; }
+      else if (b === 0xFF) { const [n, p2] = vlq(p + 2); p = p2 + n; }
+      else { if (b & 0x80) { status = b; p++; } p += ((status & 0xF0) === 0xC0 || (status & 0xF0) === 0xD0) ? 1 : 2; } }
+    i = end;
+  }
+  return Uint8Array.from(out);
+}
+/* .syx -> sound. Voice (73 bytes) = name[9], structure, bank, then disk header 0x05-0x23 as (low, high) nibble pairs;
+   performance block 01 08 00 = header 0x24-0x37. Voices are placed by their own bank number. */
+function parseSyx(u8) {
+  if (u8[0] === 0x4D && u8[1] === 0x54 && u8[2] === 0x68 && u8[3] === 0x64) u8 = smfSysex(u8);
+  const wave = new Uint8Array(NSAMP * 8), have = [0, 0, 0, 0], voices = []; let perf = null;
+  for (const m of syxMessages(u8)) {
+    if (m.length < 10 || m[1] !== 0x41 || m[3] !== 0x10 || (m[4] !== 0x12 && m[4] !== 0x42)) continue;
+    const aH = m[5], aM = m[6], aL = m[7], body = m.slice(8, m.length - 2);
+    if (aH >= 0x02 && aH <= 0x11) { const off = ((aH - 2) << 14) | (aM << 7) | aL; wave.set(body.slice(0, Math.max(0, wave.length - off)), off); have[(aH - 2) >> 2] = 1; }
+    else if (aH === 1 && aM === 8 && aL === 0) perf = body;
+    else if (aH === 1 && aM < 8) for (let k = 0; k + 73 <= body.length; k += 73) voices.push(body.slice(k, k + 73));
+  }
+  if (!voices.length) throw new Error("no S-10 sound parameters (01 00 00) found");
+  const smp = new Int16Array(NSAMP * 4);
+  for (let i = 0; i < smp.length; i++) { const v = ((wave[2 * i] << 5) | (wave[2 * i + 1] >> 2)) & 0xFFF; smp[i] = v >= 2048 ? v - 4096 : v; }
+  const st = voices[0][9] & 15, banks = STRUCT_BANKS[st] || [0], byBank = {};
+  voices.forEach(v => { if (byBank[v[10] & 3] === undefined) byBank[v[10] & 3] = v; });
+  const disks = {}, samples = {};
+  for (const b of banks) {
+    const v = byBank[b] || voices[0], h = new Uint8Array(TEMPLATES.single.disk.hdr);
+    h[4] = (b << 4) | st;
+    for (let i = 0; i < 31; i++) h[5 + i] = (v[11 + 2 * i] & 15) | ((v[12 + 2 * i] & 15) << 4);
+    if (perf && perf.length >= 40) for (let i = 0; i < 20; i++) h[0x24 + i] = (perf[2 * i] & 15) | ((perf[2 * i + 1] & 15) << 4);
+    disks[b] = { hdr: h, name: String.fromCharCode(...v.slice(0, 9).map(c => c & 0x7F)) };
+    samples[b] = smp.slice(b * NSAMP, (b + 1) * NSAMP);
+  }
+  return { structure: st, banks, disks, samples, missing: banks.filter(b => !have[b]) };
+}
+function soundFromDisks(list) {        // list of readDisk() results of one set
+  const d0 = list[0], st = d0.structure, banks = STRUCT_BANKS[st] || [d0.bank], disks = {}, samples = {};
+  for (const d of list) { disks[d.bank] = { hdr: new Uint8Array(d.hdr), name: d.name }; samples[d.bank] = new Int16Array(d.samples); }
+  return { structure: st, banks, disks, samples, missing: banks.filter(b => !disks[b]) };
+}
+const fileBase = name => name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 _\-#&()]/g, "_").trim().slice(0, 48) || "S10";
+function snapshot(snd) { snd.orig = Object.fromEntries(Object.entries(snd.disks).map(([b, d]) => [b, { hdr: new Uint8Array(d.hdr), name: d.name }])); }
+async function openLibrary(files) {
+  const qdSets = {}; let n = 0, bad = [];
+  for (const f of files) {
+    const ext = (f.name.split(".").pop() || "").toLowerCase(); if (!["syx", "mid", "midi", "qd"].includes(ext)) continue;
+    const u8 = new Uint8Array(await f.arrayBuffer()), path = f.webkitRelativePath || f.name;
+    try {
+      if (ext === "qd") { const d = readDisk(u8); if (!d.crcOk) throw new Error("not an S-10 disk");
+        (qdSets[d.name + "|" + d.structure + "|" + path.replace(/[^/]*$/, "")] ??= []).push({ d, path }); }
+      else { const snd = parseSyx(u8); snd.src = path; snd.base = fileBase(f.name); snd.kind = "syx"; snapshot(snd); library.push(snd); n++; }
+    } catch (e) { bad.push(`${path}: ${e.message}`); }
+  }
+  for (const g of Object.values(qdSets)) {
+    // one sound per bank-complete group; disks of different banks combine, duplicates start a new sound
+    const groups = [[]];
+    for (const x of g.sort((a, b) => a.path.localeCompare(b.path))) { let grp = groups.find(gr => !gr.some(y => y.d.bank === x.d.bank)); if (!grp) groups.push(grp = []); grp.push(x); }
+    for (const grp of groups) { if (!grp.length) continue;
+      const snd = soundFromDisks(grp.map(x => x.d)); snd.src = grp.map(x => x.path.split("/").pop()).join(", ");
+      snd.base = fileBase(grp[0].path.split("/").pop()).replace(/[_ ]?[A-D]$/i, ""); snd.kind = "qd"; snapshot(snd); library.push(snd); n++; }
+  }
+  library.sort((a, b) => a.src.localeCompare(b.src, undefined, { numeric: true }));
+  renderLibrary();
+  log(`Library: added ${n} sound(s)` + (bad.length ? `, ${bad.length} file(s) skipped` : ""));
+  bad.forEach(b => log("  skipped " + b));
+}
+/* voices = independently played parts: joined structures are one voice across banks; AB/CD has two */
+function libVoices(snd) {
+  const st = snd.structure, bks = STRUCT_BANKS[st] || snd.banks;
+  if (JOINED(st)) return [{ banks: bks }];
+  if (st === 9) return [{ banks: [0, 1] }, { banks: [2, 3] }];
+  return bks.map(b => ({ banks: [b] }));
+}
+const vHdr = (snd, v) => snd.disks[v.banks.find(b => snd.disks[b])].hdr;
+function libVoiceParams(snd, v) {
+  const h = vHdr(snd, v), w16 = o => (h[o] << 8) | h[o + 1], base = v.banks[0] * NSAMP;
+  const ST = (h[0x12] & 0x80 ? 0x10000 : 0) + w16(8) - base, END = (h[0x12] & 0x02 ? 0x10000 : 0) + w16(12) - base;
+  const AEN = (h[0x13] & 0x20 ? 0x10000 : 0) + w16(0x10) - base, lt = h[5] >> 6, len = v.banks.length * NSAMP;
+  let loop = lt === 2 ? [END - w16(10), END] : lt === 1 ? [AEN - w16(0x0E), AEN] : null;
+  if (loop && !(loop[0] >= 0 && loop[1] > loop[0] && loop[1] <= len)) loop = null;
+  return { R: h[5] & 1 ? 15000 : 30000, root: h[6], ST: Math.max(0, Math.min(ST, len - 1)), END: Math.max(1, Math.min(END, len)), loop, lt };
+}
+function libZone(snd, note) {
+  const vs = libVoices(snd); if (vs.length === 1) return 0;
+  const h = vHdr(snd, vs[0]);
+  if (vs.length === 2) return note <= h[0x1F] ? 0 : 1;          // A/B, C/D (and AB/CD): the middle split byte
+  let z = 0; while (z < 3 && note > h[0x1E + z]) z++; return z;
+}
+function libBuffer(snd, vi) {
+  snd._buf ??= {}; if (snd._buf[vi]) return snd._buf[vi];
+  const v = libVoices(snd)[vi], p = libVoiceParams(snd, v), c = ctx(), b = c.createBuffer(1, v.banks.length * NSAMP, p.R), d = b.getChannelData(0);
+  v.banks.forEach((bk, k) => { const s = snd.samples[bk]; if (s) for (let i = 0; i < NSAMP; i++) d[k * NSAMP + i] = s[i] / 2048; });
+  return snd._buf[vi] = b;
+}
+function startLibVoice(snd, note) {
+  const vi = libZone(snd, note), v = libVoices(snd)[vi], p = libVoiceParams(snd, v), c = ctx();
+  const src = c.createBufferSource(); src.buffer = libBuffer(snd, vi); src.playbackRate.value = 2 ** ((note - p.root) / 12);
+  const gn = c.createGain(); gn.gain.value = 0.6; src.connect(gn).connect(c.destination);
+  if (p.loop) { src.loop = true; src.loopStart = p.loop[0] / p.R; src.loopEnd = p.loop[1] / p.R; src.start(0, p.ST / p.R); }
+  else src.start(0, p.ST / p.R, Math.max(0.01, (p.END - p.ST) / p.R));
+  return { src, gn };
+}
+function setLibPlay(i) { libPlay = i; held.forEach(n => noteOff(n));
+  $("libBanner").innerHTML = i < 0 ? "" : `Keyboard is playing library sound <b>"${library[i].disks[library[i].banks.find(b => library[i].disks[b])].name.trim()}"</b> · <button id="libStop">Back to the builder's samples</button>`;
+  if (i >= 0) $("libStop").onclick = () => { setLibPlay(-1); renderLibrary(); };
+}
+/* ---- edits: change only the fields we know, keep everything else ---- */
+function libSetName(snd, name) { name = name.replace(/[^\x20-\x7E]/g, " ").slice(0, 9).padEnd(9, " "); for (const b in snd.disks) snd.disks[b].name = name; }
+function libSetRoot(snd, vi, n) { for (const b of libVoices(snd)[vi].banks) if (snd.disks[b]) snd.disks[b].hdr[6] = n; snd._buf = null; }
+function libSetLoopType(snd, vi, lt) {
+  for (const b of libVoices(snd)[vi].banks) { const h = snd.disks[b]?.hdr; if (!h) continue; const old = h[5] >> 6;
+    if (lt === 2 && old === 1) { h[0x0A] = h[0x0E]; h[0x0B] = h[0x0F]; h[0x0C] = h[0x10]; h[0x0D] = h[0x11]; h[0x12] = (h[0x12] & 0xF0) | (h[0x13] & 0x20 ? 2 : 1); }   // keep the loop it was using
+    if (lt === 1 && old === 2) { h[0x0E] = h[0x0A]; h[0x0F] = h[0x0B]; h[0x10] = h[0x0C]; h[0x11] = h[0x0D]; h[0x13] = (h[0x13] & 0x0F) | (h[0x12] & 2 ? 0x20 : 0x10); }
+    h[5] = (h[5] & 0x3F) | (lt << 6); }
+}
+function libSetSplit(snd, k, n) { for (const b in snd.disks) snd.disks[b].hdr[0x1E + k] = n; }
+function libRevert(snd) { for (const b in snd.orig) snd.disks[b] = { hdr: new Uint8Array(snd.orig[b].hdr), name: snd.orig[b].name }; snd._buf = null; }
+const libEdited = snd => Object.keys(snd.disks).some(b => snd.disks[b].name !== snd.orig[b].name || snd.disks[b].hdr.some((x, i) => x !== snd.orig[b].hdr[i]));
+/* ---- output ---- */
+function libDisks(snd) {
+  const out = [];
+  for (const b of snd.banks) { if (!snd.disks[b]) continue;
+    const img = new Uint8Array(TEMPLATES.single.img), b2 = new Uint8Array(TEMPLATES.single.disk.blk2), nm = snd.disks[b].name.padEnd(9, " ");
+    for (let i = 0; i < 9; i++) b2[5 + i] = nm.charCodeAt(i) & 0x7F;
+    const blk3 = new Uint8Array(0xA4 + NSAMP * 3 / 2); blk3.set(snd.disks[b].hdr, 0); blk3.set(packSamples(snd.samples[b]), 0xA4);
+    writeBlocks(img, { 1: withCrc(b2), 2: withCrc(blk3) });
+    const chk = readDisk(img);
+    const ok = chk.ok && chk.samples.every((x, i) => x === snd.samples[b][i]) && chk.hdr.every((x, i) => i < 4 || x === snd.disks[b].hdr[i]);
+    out.push({ bank: b, img, ok }); }
+  return out;
+}
+function libSyx(snd) {                 // DT1 stream in the layout of the Roland L-series files
+  const parts = [], dt = (a, data) => { const body = [(a >> 14) & 0x7F, (a >> 7) & 0x7F, a & 0x7F, ...data]; let s = 0; for (const x of body) s += x;
+    parts.push(Uint8Array.from([0xF0, 0x41, 0x00, 0x10, 0x12, ...body, (128 - s % 128) % 128, 0xF7])); };
+  for (const b of snd.banks) { const s = snd.samples[b]; if (!s) continue; const bytes = new Uint8Array(NSAMP * 2);
+    for (let i = 0; i < NSAMP; i++) { const v = s[i] & 0xFFF; bytes[2 * i] = (v >> 5) & 0x7F; bytes[2 * i + 1] = (v << 2) & 0x7C; }
+    for (let off = 0; off < bytes.length; off += 128) dt((0x02 << 14) + b * 0x10000 + off, bytes.subarray(off, off + 128)); }
+  const vb = libVoices(snd).map(v => { const b = v.banks.find(x => snd.disks[x]), h = snd.disks[b].hdr, nm = snd.disks[b].name.padEnd(9, " "), out = [];
+    for (let i = 0; i < 9; i++) out.push(nm.charCodeAt(i) & 0x7F); out.push(snd.structure & 15, b & 3);
+    for (let i = 0; i < 31; i++) out.push(h[5 + i] & 15, h[5 + i] >> 4); return out; });
+  for (let k = 0; k < vb.length; k += 2) dt((0x01 << 14) + (k ? 0x52 : 0), vb.slice(k, k + 2).flat());
+  const h0 = snd.disks[snd.banks.find(b => snd.disks[b])].hdr, perf = []; for (let i = 0; i < 20; i++) perf.push(h0[0x24 + i] & 15, h0[0x24 + i] >> 4);
+  dt((0x01 << 14) | (0x08 << 7), perf);
+  return new Blob(parts, { type: "application/octet-stream" });
+}
+function libWav(snd, vi) {
+  const v = libVoices(snd)[vi], p = libVoiceParams(snd, v), n = v.banks.length * NSAMP, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, p.R, true); dv.setUint32(28, p.R * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data"); dv.setUint32(40, n * 2, true);
+  v.banks.forEach((b, k) => { const s = snd.samples[b]; for (let i = 0; i < NSAMP; i++) dv.setInt16(44 + (k * NSAMP + i) * 2, s ? s[i] * 16 : 0, true); });
+  return new Uint8Array(buf);
+}
+let libIdx = 0;
+function libDiskName(snd, b) { return $("indexed").checked ? `DSKA${String(Math.max(0, +$("idxStart").value || 0) + libIdx++).padStart(4, "0")}.QD` : `${snd.base}_${"ABCD"[b]}.qd`; }
+function libDownloadDisks(snd) {
+  libIdx = 0; const ds = libDisks(snd), bad = ds.filter(d => !d.ok);
+  if (bad.length) { alert("Self-check failed for this sound; nothing downloaded."); return; }
+  const files = ds.map(d => ({ name: libDiskName(snd, d.bank), data: d.img }));
+  if (files.length === 1) download(files[0].name, files[0].data); else download(`${snd.base}_disks.zip`, makeZip(files), "application/zip");
+  log(`"${snd.base}": ${files.length} disk(s) built and verified`);
+}
+async function libConvertAll() {
+  const files = [], skipped = []; libIdx = 0;
+  for (const snd of library) { if (snd.missing.length) { skipped.push(snd.base); continue; }
+    const ds = libDisks(snd); if (ds.some(d => !d.ok)) { skipped.push(snd.base + " (self-check)"); continue; }
+    ds.forEach(d => files.push({ name: libDiskName(snd, d.bank), data: d.img })); }
+  if (!files.length) { alert("Nothing to convert."); return; }
+  download("S10_library_disks.zip", makeZip(files), "application/zip");
+  log(`Converted ${library.length - skipped.length} sound(s) to ${files.length} disk(s)` + (skipped.length ? `; skipped: ${skipped.join(", ")}` : ""));
+}
+/* ---- UI ---- */
+const LOOPT = ["one-shot", "auto", "manual", "?"];
+function renderLibrary() {
+  const w = $("libList"); w.innerHTML = "";
+  $("libAll").disabled = !library.length; $("libClear").disabled = !library.length;
+  if (!library.length) { w.innerHTML = `<div class="note">No sounds loaded.</div>`; return; }
   const t = document.createElement("table"); t.className = "insp";
-  t.innerHTML = `<tr><th>File</th><th>CRC</th><th>Name</th><th>Bank</th><th>Structure</th><th>Rate</th><th>Root</th><th>Loop</th><th>Start / Len / End</th><th>Splits</th><th></th></tr>`;
-  rows.forEach(({ f, d }) => { const tr = document.createElement("tr");
-    if (!d.crcOk) { tr.innerHTML = `<td>${f.name}</td><td colspan="10"><span class="pill bad">${d.err || "not an S-10 disk"}</span></td>`; }
-    else tr.innerHTML = `<td>${f.name}</td><td><span class="pill ${d.ok ? "ok" : "bad"}">${d.ok ? "ok" : "bad"}</span></td><td class="mono">${d.name}</td><td>${"ABCD"[d.bank] || d.bank}</td>
-      <td>${STRUCT[d.structure] ?? d.structure}</td><td>${d.rate15 ? "15" : "30"} kHz</td><td>${noteName(d.root)}</td><td>${["off", "auto", "manual", "mode 3"][d.loopMode]}</td>
-      <td class="mono">${d.STg} / ${d.LP} / ${d.ENDg}</td><td>${d.splits.map(noteName).join(" / ")}</td><td><button>▶</button></td>`;
-    const b = tr.querySelector("button"); if (b) b.onclick = () => playDisk(d);
-    t.appendChild(tr); });
-  $("insp").innerHTML = ""; $("insp").appendChild(t);
-  // long-sample sets: same name, AB or ABCD structure, one disk per bank
-  const groups = {};
-  rows.filter(r => r.d.crcOk && (r.d.structure === 4 || r.d.structure === 6)).forEach(r => (groups[r.d.name + "|" + r.d.structure] ??= []).push(r.d));
-  for (const g of Object.values(groups)) { const need = g[0].structure === 4 ? 2 : 4, set = [];
-    for (let k = 0; k < need; k++) set.push(g.find(x => x.bank === k));
-    const div = document.createElement("div"); div.className = "row"; div.style.marginTop = "8px";
-    if (set.every(Boolean)) { div.innerHTML = `<button>▶ Play long sample "${g[0].name.trim()}" (${STRUCT[g[0].structure]})</button>`; div.querySelector("button").onclick = () => playDisk(set[0], set); }
-    else div.innerHTML = `<span class="note">"${g[0].name.trim()}" (${STRUCT[g[0].structure]}): open all ${need} disks of the set to play it as one sound.</span>`;
-    $("insp").appendChild(div); }
+  t.innerHTML = `<tr><th>Name</th><th>Source</th><th>Structure</th><th>Disks</th><th>Rate</th><th>Root(s)</th><th>Loop</th><th></th></tr>`;
+  library.forEach((snd, i) => {
+    const vs = libVoices(snd), ps = vs.map(v => libVoiceParams(snd, v)), nm = snd.disks[snd.banks.find(b => snd.disks[b])].name.trim();
+    const tr = document.createElement("tr"); if (i === libSel) tr.style.background = "#262b35";
+    tr.innerHTML = `<td class="mono">${nm}${libEdited(snd) ? ` <span class="pill warn">edited</span>` : ""}</td><td class="small" title="${snd.src}">${snd.src.length > 46 ? "…" + snd.src.slice(-45) : snd.src}</td>
+      <td>${STRUCT[snd.structure] ?? snd.structure}</td><td>${snd.missing.length ? `<span class="pill bad">missing ${snd.missing.map(b => "ABCD"[b]).join("")}</span>` : snd.banks.length}</td>
+      <td>${[...new Set(ps.map(p => p.R / 1000))].join("/")} kHz</td><td>${ps.map(p => noteName(p.root)).join(" ")}</td><td>${[...new Set(ps.map(p => LOOPT[p.lt]))].join("/")}</td>
+      <td style="white-space:nowrap"><button class="pk" title="Play this sound on the keyboard">🎹</button> <button class="ed">${i === libSel ? "Close" : "Edit"}</button> <button class="cv" ${snd.missing.length ? "disabled" : ""}>Disks</button> <button class="sx">.syx</button> <button class="wv">WAV</button></td>`;
+    tr.querySelector(".pk").onclick = () => { setLibPlay(i); playLibRoot(snd); };
+    tr.querySelector(".ed").onclick = () => { libSel = libSel === i ? -1 : i; renderLibrary(); };
+    tr.querySelector(".cv").onclick = () => libDownloadDisks(snd);
+    tr.querySelector(".sx").onclick = () => download(`${snd.base}.syx`, libSyx(snd));
+    tr.querySelector(".wv").onclick = () => { const fs = vs.map((v, k) => ({ name: `${snd.base}${vs.length > 1 ? "_" + v.banks.map(b => "ABCD"[b]).join("") : ""}.wav`, data: libWav(snd, k) }));
+      if (fs.length === 1) download(fs[0].name, fs[0].data); else download(`${snd.base}_wav.zip`, makeZip(fs), "application/zip"); };
+    t.appendChild(tr);
+    if (i === libSel) { const er = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 8; td.appendChild(libEditor(snd, i)); er.appendChild(td); t.appendChild(er); }
+  });
+  w.appendChild(t);
+}
+function playLibRoot(snd) { const vs = libVoices(snd); vs.forEach((v, k) => setTimeout(() => { const p = libVoiceParams(snd, v), x = startLibVoice(snd, Math.max(0, Math.min(127, p.root)));
+  const t = ctx().currentTime; setTimeout(() => { x.gn.gain.setTargetAtTime(0, ctx().currentTime, 0.06); x.src.stop(ctx().currentTime + 0.4); }, 1200); }, k * 1300)); }
+function noteOpts(sel) { let s = ""; for (let n = 12; n <= 115; n++) s += `<option value="${n}" ${n === sel ? "selected" : ""}>${noteName(n)} (${n})</option>`; return s; }
+function libEditor(snd, i) {
+  const d = document.createElement("div"); d.style.padding = "8px 4px";
+  const vs = libVoices(snd), h0 = vHdr(snd, vs[0]), nm = snd.disks[snd.banks.find(b => snd.disks[b])].name;
+  let splits = "";
+  if (vs.length === 2) splits = `<div>Split (top of ${vs[0].banks.map(b => "ABCD"[b]).join("")}): <select data-sp="1">${noteOpts(h0[0x1F])}</select></div>`;
+  if (vs.length === 4) splits = `<div>Splits: ${[0, 1, 2].map(k => `<select data-sp="${k}">${noteOpts(h0[0x1E + k])}</select>`).join(" ")}</div>`;
+  d.innerHTML = `<div class="row"><div>Name <input type="text" class="lnm" maxlength="9" value="${nm.trimEnd().replace(/"/g, "&quot;")}" style="width:110px"></div>${splits}
+      <div class="sp"></div><button class="rv" ${libEdited(snd) ? "" : "disabled"}>Revert edits</button></div>
+    <table class="insp"><tr><th>Voice</th><th>Rate</th><th>Root</th><th>Loop type</th><th>Start · loop · end</th></tr>
+    ${vs.map((v, k) => { const p = libVoiceParams(snd, v);
+      return `<tr><td>${v.banks.map(b => "ABCD"[b]).join("")}</td><td>${p.R / 1000} kHz</td><td><select data-root="${k}">${noteOpts(p.root)}</select></td>
+        <td><select data-lt="${k}">${[0, 1, 2].map(x => `<option value="${x}" ${x === p.lt ? "selected" : ""}>${LOOPT[x]}</option>`).join("")}</select></td>
+        <td class="mono">${p.ST} · ${p.loop ? p.loop[0] + "–" + p.loop[1] : "—"} · ${p.END}</td></tr>`; }).join("")}</table>
+    <div class="hint">Edits change only these fields; every other setting (envelope, level, tuning…) is kept exactly. Switching <b>auto → manual</b> keeps the loop the sound was using, and avoids the S-10's click at the end of bank A in long sounds.</div>`;
+  const rer = () => { snd._buf = null; renderLibrary(); };
+  d.querySelector(".lnm").onchange = e => { libSetName(snd, e.target.value); rer(); };
+  d.querySelectorAll("[data-root]").forEach(s => s.onchange = () => { libSetRoot(snd, +s.dataset.root, +s.value); rer(); });
+  d.querySelectorAll("[data-lt]").forEach(s => s.onchange = () => { libSetLoopType(snd, +s.dataset.lt, +s.value); rer(); });
+  d.querySelectorAll("[data-sp]").forEach(s => s.onchange = () => { libSetSplit(snd, +s.dataset.sp, +s.value); rer(); });
+  d.querySelector(".rv").onclick = () => { libRevert(snd); rer(); };
+  return d;
 }
 
 /* =====================================================================
@@ -837,10 +1060,16 @@ function wire() {
   $("autoSplit").onclick = () => { autoSplits(); drawKbd(); clearDisks(); };
   $("build").onclick = buildAll;
   $("dlAll").onclick = () => download(`${sanitizeName($("name").value).trim() || "S10"}_disks.zip`, makeZip(built.map(b => ({ name: b.fname, data: b.img }))), "application/zip");
-  $("inspBtn").onclick = () => $("inspIn").click();
-  $("inspIn").onchange = e => { inspect([...e.target.files]); e.target.value = ""; };
+  $("libFiles").onclick = () => $("libIn").click();
+  $("libFolder").onclick = () => $("libDir").click();
+  $("libIn").onchange = $("libDir").onchange = e => { openLibrary([...e.target.files]); e.target.value = ""; };
+  $("libAll").onclick = libConvertAll;
+  $("libClear").onclick = () => { library = []; libSel = -1; setLibPlay(-1); renderLibrary(); };
+  renderLibrary();
   document.body.ondragover = e => e.preventDefault();
-  document.body.ondrop = e => { if (e.target.closest(".slot")) return; e.preventDefault(); addFiles([...e.dataTransfer.files]); renderSlots(); };
+  document.body.ondrop = e => { if (e.target.closest(".slot")) return; e.preventDefault();
+    const fs = [...e.dataTransfer.files], lib = fs.filter(f => /\.(syx|mid|midi|qd)$/i.test(f.name)), aud = fs.filter(f => !lib.includes(f));
+    if (lib.length) openLibrary(lib); if (aud.length) { addFiles(aud); renderSlots(); } };
   const kbd = $("kbd"); let down = null;
   kbd.onpointerdown = e => {
     const h = splitHandleAt(e);
