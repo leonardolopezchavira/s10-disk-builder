@@ -13,7 +13,7 @@ A single offline HTML app for Chrome; see [disk-builder.md](disk-builder.md).
 | 1.1 | Load up to 4 samples | done |
 | 1.2 | Root note: smpl chunk / pitch detection / filename | done |
 | 1.3 | Click-free loop finding, candidates, nudge, crossfade | done |
-| 1.4 | Conversion to 30 / 15 kHz, 12-bit | done (15 kHz not yet hardware-tested) |
+| 1.4 | Conversion to 30 / 15 kHz, 12-bit | done; 15 kHz confirmed on hardware |
 | 1.5 | Split points for A/B/C/D sets | done |
 | 1.6 | Export 1 or 4 `.qd` files, zip, Gotek indexed names | done |
 | 1.7 | Self-verification + inspector | done |

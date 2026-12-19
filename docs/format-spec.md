@@ -71,8 +71,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 
 ## 7. Open items
 1. Meaning of `0x1A`
-2. Hardware-test 15 kHz writing
-3. Envelope, level, tune and other per-bank parameters
+2. Envelope, level, tune and other per-bank parameters
 
 ## Appendix: S-10 sysex (for Phase 2)
 From the S-10 web editor's code:
