@@ -262,7 +262,9 @@ function buildDisk(p) {
   const put = (o, v) => { h[o] = (v >> 8) & 0xFF; h[o + 1] = v & 0xFF; };
   const base = ((h[8] << 8) | h[9]) & 0x8000;
   if (p.tpl === "single") h[4] = 0x00;
-  h[5] = (h[5] & 0x3E) | (p.loop ? 0x40 : 0) | (p.rate15 ? 1 : 0);
+  // loop type, bits 6-7: 0x40 = AUTO, 0x80 = MANUAL. Always MANUAL: AUTO makes the S-10 overwrite the last
+  // 4 samples of bank A on load (click at ~1.09 s in AB/ABCD sounds; hardware tests W6 vs W7, 2026-12-18).
+  h[5] = (h[5] & 0x3E) | (p.loop ? 0x80 : 0) | (p.rate15 ? 1 : 0);
   h[6] = p.root & 0x7F;
   if (p.long) {                     // AB / ABCD: global word address = pair bit (0x12/0x13) + 16-bit value
     const E = p.E, hi = E >= 0x10000, LP = Math.min(0xFFFF, p.loop ? Math.max(1, E - p.S) : Math.min(0x0E4B, E));
@@ -752,7 +754,7 @@ async function inspect(files) {
   rows.forEach(({ f, d }) => { const tr = document.createElement("tr");
     if (!d.crcOk) { tr.innerHTML = `<td>${f.name}</td><td colspan="10"><span class="pill bad">${d.err || "not an S-10 disk"}</span></td>`; }
     else tr.innerHTML = `<td>${f.name}</td><td><span class="pill ${d.ok ? "ok" : "bad"}">${d.ok ? "ok" : "bad"}</span></td><td class="mono">${d.name}</td><td>${"ABCD"[d.bank] || d.bank}</td>
-      <td>${STRUCT[d.structure] ?? d.structure}</td><td>${d.rate15 ? "15" : "30"} kHz</td><td>${noteName(d.root)}</td><td>${["off", "on", "mode 2", "mode 3"][d.loopMode]}</td>
+      <td>${STRUCT[d.structure] ?? d.structure}</td><td>${d.rate15 ? "15" : "30"} kHz</td><td>${noteName(d.root)}</td><td>${["off", "auto", "manual", "mode 3"][d.loopMode]}</td>
       <td class="mono">${d.STg} / ${d.LP} / ${d.ENDg}</td><td>${d.splits.map(noteName).join(" / ")}</td><td><button>▶</button></td>`;
     const b = tr.querySelector("button"); if (b) b.onclick = () => playDisk(d);
     t.appendChild(tr); });

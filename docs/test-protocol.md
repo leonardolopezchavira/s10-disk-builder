@@ -55,4 +55,6 @@ Note: T5a–T5f were made cumulatively (each on top of the previous one); each s
 |---|---|---|
 | W4a / W4b | AB: sine C4, one-shot, 2.18 s. **a** = S-10 tail layout ("AB QUIRK"), **b** = plain data ("AB PLAIN") | **Result (2026-11-30): W4a clicks at ~1.1 s, W4b clean → plain layout is correct**; the app writes plain |
 | W5a / W5b | ABCD: sine C4, one-shot, 4.37 s, same two variants | **Result (2026-11-30): W5a clicks (A→B boundary), W5b plays seamlessly** across all four banks: upper-half address flag and plain layout confirmed |
-| W6 | ABCD: sine C4 with a 1.27 s loop spanning banks B–C ("LOOP ABCD"), plain layout (rebuilt after W4) | sustains while held, no click at the loop point |
+| W6 | ABCD: sine C4 with a 1.27 s loop spanning banks B–C ("LOOP ABCD"), loop type AUTO (`4E`) | **Result: click at ~1.1 s, then a clean loop.** An S-10 re-save showed bank A's last 4 samples zeroed (moved to the end of D) after loading |
+| W7 | W6 with loop type MANUAL (`8E`) ("MANUALLP") | **Result (2026-12-18): loops with no clicks.** AUTO is the cause; the writer now always uses MANUAL. (One "I/O Error 2" on disk D cleared after restarting the S-10: a read glitch, not a data problem) |
+| W8 | W2 with loop type MANUAL ("MANUALLP1") | pending: saw attack once, then a clean triangle loop |
