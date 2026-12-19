@@ -63,6 +63,7 @@ table.insp th{color:var(--dim);font-weight:600}
 .pgt{color:var(--accent2);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
 .prow{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0}
 .prow input[type=range]{width:100%;accent-color:var(--accent2)}
+.envcv{width:100%;max-width:460px;height:150px;background:#101216;border-radius:5px;display:block;margin:2px 0 6px}
 details.adv{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 details.adv summary{cursor:pointer;color:var(--dim);font-size:12px}
 </style>
@@ -496,6 +497,37 @@ function pSet(h, p, v) {
 }
 function copyParams(dst, src) { for (const o of PARAM_BYTES) dst[o] = src[o]; dst[5] = (dst[5] & ~0x3E) | (src[5] & 0x3E); }
 const fmtP = (p, v) => p.kind === "tune" && v > 0 ? "+" + v : String(v);
+/* Envelope graph in the style of the S-10 manual: Key ON -> R1 -> Point 1 (L1) -> R2 -> Point 2 (L2) -> R3 -> Point 3 (L3,
+   held while the key is down) -> Key OFF -> R4 -> 0. A rate sets the slope (higher = steeper/faster); the time axis is
+   illustrative, not the S-10's exact timing. */
+function drawEnv(cv, h) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  const v = id => pGet(h, PARAMS.find(p => p.id === id));
+  const L = [0, v("l1"), v("l2"), v("l3"), 0], Rt = [v("r1"), v("r2"), v("r3"), v("r4")];
+  const segT = (r, a, b) => Math.abs(b - a) / Math.pow(2, r / 18);            // level distance / speed(rate)
+  // fixed time scale (sqrt-compressed): each segment takes at most SEG of the width, so a rate looks the same everywhere
+  const SEG = 0.19, SUS = 0.22, tmax = Math.sqrt(segT(0, 0, 127));
+  const wd = [[0, 1], [1, 2], [2, 3]].map(([i, j], k) => SEG * Math.sqrt(segT(Rt[k], L[i], L[j])) / tmax);
+  const wr = SEG * Math.sqrt(segT(Rt[3], L[3], 0)) / tmax;
+  const xs = [0, wd[0], wd[0] + wd[1], wd[0] + wd[1] + wd[2]]; xs.push(xs[3] + SUS); xs.push(xs[4] + wr);
+  const padL = 30, padR = 12, padT = 20, padB = 24, PW = W - padL - padR, PH = H - padT - padB;
+  const X = f => padL + f * PW, Y = lv => padT + PH - lv / 127 * PH;
+  const pts = [[xs[0], 0], [xs[1], L[1]], [xs[2], L[2]], [xs[3], L[3]], [xs[4], L[3]], [xs[5], 0]];
+  g.strokeStyle = "#2f343e"; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, padT); g.lineTo(padL, padT + PH); g.lineTo(W - padR, padT + PH); g.stroke();
+  g.fillStyle = "#9aa1ad"; g.font = "10px sans-serif"; g.fillText("Level", 4, 11); g.fillText("127", 6, padT + 4); g.fillText("0", 18, padT + PH);
+  g.setLineDash([3, 3]); g.strokeStyle = "#555"; [xs[0], xs[4]].forEach(f => { g.beginPath(); g.moveTo(X(f), padT); g.lineTo(X(f), padT + PH); g.stroke(); }); g.setLineDash([]);
+  g.fillStyle = "#9aa1ad"; g.fillText("Key ON", X(xs[0]), H - 7); g.fillText("Key OFF", X(xs[4]) - 18, H - 7);
+  g.fillStyle = "rgba(63,182,168,0.14)"; g.beginPath(); g.moveTo(X(0), Y(0)); pts.forEach(([f, lv]) => g.lineTo(X(f), Y(lv))); g.closePath(); g.fill();
+  g.strokeStyle = ZONE_COL[1]; g.lineWidth = 2.2; g.beginPath(); pts.forEach(([f, lv], k) => k ? g.lineTo(X(f), Y(lv)) : g.moveTo(X(f), Y(lv))); g.stroke(); g.lineWidth = 1;
+  // point labels: merge points that land on the same spot ("P1–3")
+  g.font = "10px sans-serif"; let k = 1;
+  while (k <= 4) { let j = k; while (j < 4 && Math.hypot(X(pts[j + 1][0]) - X(pts[k][0]), Y(pts[j + 1][1]) - Y(pts[k][1])) < 9) j++;
+    const [f, lv] = pts[k]; g.fillStyle = "#e6e8ec"; g.beginPath(); g.arc(X(f), Y(lv), 3.5, 0, 7); g.fill();
+    g.fillText(j > k ? `P${k}–${j}` : `P${k}`, X(f) + 4, Math.max(10, Y(lv) - 5)); k = j + 1; }
+  // rate labels on segments long enough to carry one
+  [[0, 1], [1, 2], [2, 3], [4, 5]].forEach(([i, j], r) => { const x1 = X(pts[i][0]), y1 = Y(pts[i][1]), x2 = X(pts[j][0]), y2 = Y(pts[j][1]);
+    if (Math.hypot(x2 - x1, y2 - y1) < 22) return; g.fillStyle = "#9aa1ad"; g.fillText("R" + (r + 1), (x1 + x2) / 2 + 4, (y1 + y2) / 2 + (r === 0 ? 10 : -4)); });
+}
 function paramPanel(hdrs, onChange) {
   const d = document.createElement("div"); d.className = "pgrid";
   d.innerHTML = [...new Set(PARAMS.map(p => p.g))].map(g => `<div class="pgroup"><div class="pgt">${g}</div>${PARAMS.filter(p => p.g === g).map(p => {
@@ -505,9 +537,12 @@ function paramPanel(hdrs, onChange) {
     const [mn, mx] = p.kind === "tune" ? [-50, 50] : [0, 127];
     return `<label class="prow"><span>${p.label}</span><input type="range" min="${mn}" max="${mx}" value="${v}" data-p="${p.id}"><span class="mono pv">${fmtP(p, v)}</span></label>`;
   }).join("")}</div>`).join("");
+  const envG = [...d.querySelectorAll(".pgt")].find(x => x.textContent === "Envelope");
+  const ecv = document.createElement("canvas"); ecv.width = 460; ecv.height = 150; ecv.className = "envcv"; ecv.title = "Envelope shape (time axis is illustrative)";
+  envG.after(ecv); drawEnv(ecv, hdrs[0]);
   d.querySelectorAll("[data-p]").forEach(el => { const p = PARAMS.find(x => x.id === el.dataset.p);
     const upd = () => { const v = el.type === "checkbox" ? (el.checked ? 1 : 0) : +el.value; hdrs.forEach(h => pSet(h, p, v));
-      const pv = el.closest(".prow").querySelector(".pv"); if (pv) pv.textContent = fmtP(p, v); };
+      const pv = el.closest(".prow").querySelector(".pv"); if (pv) pv.textContent = fmtP(p, v); if (p.g === "Envelope") drawEnv(ecv, hdrs[0]); };
     el.oninput = upd; el.onchange = () => { upd(); onChange && onChange(); }; });
   return d;
 }
