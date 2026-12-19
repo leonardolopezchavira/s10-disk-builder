@@ -520,11 +520,11 @@ function drawEnv(cv, h, color = FG) {
   const wd = [[0, 1], [1, 2], [2, 3]].map(([i, j], k) => SEG * Math.sqrt(segT(Rt[k], L[i], L[j])) / tmax);
   const wr = SEG * Math.sqrt(segT(Rt[3], L[3], 0)) / tmax;
   const xs = [0, wd[0], wd[0] + wd[1], wd[0] + wd[1] + wd[2]]; xs.push(xs[3] + SUS); xs.push(xs[4] + wr);
-  const padL = 30, padR = 12, padT = 20, padB = 24, PW = W - padL - padR, PH = H - padT - padB;
+  const padL = 38, padR = 12, padT = 20, padB = 24, PW = W - padL - padR, PH = H - padT - padB;
   const X = f => padL + f * PW, Y = lv => padT + PH - lv / 127 * PH;
   const pts = [[xs[0], 0], [xs[1], L[1]], [xs[2], L[2]], [xs[3], L[3]], [xs[4], L[3]], [xs[5], 0]];
   g.strokeStyle = "#2f343e"; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, padT); g.lineTo(padL, padT + PH); g.lineTo(W - padR, padT + PH); g.stroke();
-  g.fillStyle = "#9aa1ad"; g.font = "10px Michroma, sans-serif"; g.fillText("Level", 4, 11); g.fillText("127", 6, padT + 4); g.fillText("0", 18, padT + PH);
+  g.fillStyle = "#9aa1ad"; g.font = "10px Michroma, sans-serif"; g.fillText("Level", 4, 11); g.fillText("127", 6, padT + 4); g.fillText("0", 24, padT + PH);
   g.setLineDash([3, 3]); g.strokeStyle = "#555"; [xs[0], xs[4]].forEach(f => { g.beginPath(); g.moveTo(X(f), padT); g.lineTo(X(f), padT + PH); g.stroke(); }); g.setLineDash([]);
   g.fillStyle = "#9aa1ad"; g.fillText("Key ON", X(xs[0]), H - 7); g.fillText("Key OFF", X(xs[4]) - 18, H - 7);
   g.globalAlpha = 0.16; g.fillStyle = color; g.beginPath(); g.moveTo(X(0), Y(0)); pts.forEach(([f, lv]) => g.lineTo(X(f), Y(lv))); g.closePath(); g.fill(); g.globalAlpha = 1;
