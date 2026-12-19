@@ -19,6 +19,14 @@
   --bg:#14161b; --panel:#1c1f26; --panel2:#23272f; --line:#2f343e; --text:#e6e8ec; --dim:#9aa1ad;
   --accent:#EE227D; --accent2:#30C0B7; --plum:#852467; --deep:#3B0855; --ok:#5ccf7a; --warn:#FD8083; --bad:#EE227D;
   --zA:#EE227D; --zB:#30C0B7; --zC:#FD8083; --zD:#498099;
+  --fg:#ffffff; --ovrgb:255,255,255; --cv:#101216; --trk:#3a404b; --sel:#262b35; --kbk:#1a1c20; --kwh:#d9dce2;
+  --pill:#2c313b; --pillok:#1f3a29; --pillwarn:#3a341f; --pillbad:#3a1f1f; color-scheme:dark;
+}
+:root[data-theme=light]{
+  --bg:#f1eef5; --panel:#ffffff; --panel2:#f8f6fb; --line:#d8d1e2; --text:#24113a; --dim:#6c6080;
+  --ok:#1e8a46; --warn:#c2414a;
+  --fg:#3B0855; --ovrgb:59,8,85; --cv:#f4f1f8; --trk:#cfc6dc; --sel:#e6f6f4; --kbk:#2a2233; --kwh:#ffffff;
+  --pill:#ece7f2; --pillok:#dcf1e3; --pillwarn:#fde4e5; --pillbad:#fbdbe9; color-scheme:light;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:12px/1.6 "Michroma",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;letter-spacing:.2px}
@@ -35,21 +43,22 @@ input[type=number]{width:72px}
 button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 11px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--plum)}
 button.primary{background:var(--accent2);border-color:var(--accent2);color:#14161b}
-button.primary:hover{border-color:#fff}
+button.primary:hover{border-color:var(--fg)}
 button:disabled{opacity:.4;cursor:default}
 .mono{font-family:"Michroma",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
 .slot{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;position:relative;min-height:150px}
 .slot.drag{border-color:var(--accent)}
+.themebtn{margin-left:auto}
 .slot .tag{position:absolute;top:8px;right:10px;font-weight:700;font-size:13px;padding:1px 7px;border-radius:4px;color:#111}
 .slot .empty{color:var(--dim);text-align:center;padding:38px 8px;border:1px dashed var(--line);border-radius:6px;cursor:pointer}
 .slot .fname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
-.slot canvas{width:100%;height:84px;background:#101216;border-radius:5px;display:block;margin:6px 0;cursor:pointer}
+.slot canvas{width:100%;height:84px;background:var(--cv);border-radius:5px;display:block;margin:6px 0;cursor:pointer}
 .slot .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:center;margin-top:4px}
 .slot .kv>span:nth-child(odd){color:var(--dim);font-size:12px}
-.pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;background:#2c313b;color:var(--dim)}
-.pill.ok{background:#1f3a29;color:var(--ok)} .pill.warn{background:#3a341f;color:var(--warn)} .pill.bad{background:#3a1f1f;color:var(--bad)}
-#kbd{width:100%;height:150px;display:block;background:#101216;border-radius:6px;cursor:pointer;touch-action:none}
+.pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;background:var(--pill);color:var(--dim)}
+.pill.ok{background:var(--pillok);color:var(--ok)} .pill.warn{background:var(--pillwarn);color:var(--warn)} .pill.bad{background:var(--pillbad);color:var(--bad)}
+#kbd{width:100%;height:150px;display:block;background:var(--cv);border-radius:6px;cursor:pointer;touch-action:none}
 .disks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
 .disk{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
 .disk b{font-size:13px}
@@ -63,17 +72,17 @@ table.insp th{color:var(--dim);font-weight:600}
 #log{max-height:120px;overflow:auto;color:var(--dim)}
 .pgrid{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
 .pgroup{min-width:230px;flex:1}
-.pgt{color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
+.pgt{color:var(--fg);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
 .prow{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0}
 .prow input[type=range],input.gdb{width:100%;-webkit-appearance:none;appearance:none;height:14px;background:transparent;margin:0;cursor:pointer}
-.prow input[type=range]::-webkit-slider-runnable-track,input.gdb::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--pc,#fff) var(--fill,50%),#3a404b var(--fill,50%))}
-.prow input[type=range]::-webkit-slider-thumb,input.gdb::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:var(--pc,#fff);margin-top:-4px;border:none;box-shadow:0 0 0 2px #1c1f26}
-.prow input[type=range]::-moz-range-track,input.gdb::-moz-range-track{height:2px;background:#3a404b;border-radius:1px}
-.prow input[type=range]::-moz-range-progress,input.gdb::-moz-range-progress{height:2px;background:var(--pc,#fff)}
-.prow input[type=range]::-moz-range-thumb,input.gdb::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--pc,#fff);border:none}
+.prow input[type=range]::-webkit-slider-runnable-track,input.gdb::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--pc,var(--fg)) var(--fill,50%),var(--trk) var(--fill,50%))}
+.prow input[type=range]::-webkit-slider-thumb,input.gdb::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:var(--pc,var(--fg));margin-top:-4px;border:none;box-shadow:0 0 0 2px #1c1f26}
+.prow input[type=range]::-moz-range-track,input.gdb::-moz-range-track{height:2px;background:var(--trk);border-radius:1px}
+.prow input[type=range]::-moz-range-progress,input.gdb::-moz-range-progress{height:2px;background:var(--pc,var(--fg))}
+.prow input[type=range]::-moz-range-thumb,input.gdb::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--pc,var(--fg));border:none}
 input[type=checkbox]{accent-color:var(--accent2)}
-.prow .pv{color:var(--pc,#fff)}
-.envcv{width:100%;max-width:460px;height:150px;background:#101216;border-radius:5px;display:block;margin:2px 0 6px}
+.prow .pv{color:var(--pc,var(--fg))}
+.envcv{width:100%;max-width:460px;height:150px;background:var(--cv);border-radius:5px;display:block;margin:2px 0 6px}
 details.adv{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 details.adv summary{cursor:pointer;color:var(--dim);font-size:12px}
 </style>
@@ -82,6 +91,7 @@ details.adv summary{cursor:pointer;color:var(--dim);font-size:12px}
 <header>
   <h1>S-10 Disk Builder</h1>
   <span class="sub">Up to 4 samples → Roland S-10 Quick Disk images (.qd) for the Gotek</span>
+  <button id="themeBtn" class="themebtn" title="Switch between dark and light mode">Light mode</button>
 </header>
 <main>
 
@@ -476,7 +486,25 @@ function findLoops(y, rate, period, maxEnd = MAX_END) {
    0x21 dyn sense, 0x22 auto-bend rate, 0x23 auto-bend depth   (0-127 shown; stored as 0-255)
    ===================================================================== */
 const SCAN = ["FWD", "ALT", "BWD"];
-const FG = "#ffffff";   // waveforms, sliders and the envelope graph are all drawn in white
+// Theme: canvas colours are read from the CSS variables so dark and light mode share one drawing code path.
+const TH = {};
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  Object.assign(TH, { fg: v("--fg"), dim: v("--dim"), line: v("--line"), cv: v("--cv"), text: v("--text"),
+    kbk: v("--kbk"), kwh: v("--kwh"), light: document.documentElement.dataset.theme === "light" });
+  const rgb = v("--ovrgb"); TH.ov = a => `rgba(${rgb},${a})`;
+  FG = TH.fg;
+}
+function setTheme(t, redraw) {
+  if (t === "light") document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("s10theme", t); } catch (e) {}
+  readTheme();
+  const b = document.getElementById("themeBtn"); if (b) b.textContent = t === "light" ? "Dark mode" : "Light mode";
+  if (redraw) { drawKbd(); renderSlots(); renderLibrary(); }
+}
+let FG = "#ffffff";   // waveforms, sliders and the envelope graph: white in dark mode, deep purple in light mode
+try { if (localStorage.getItem("s10theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+readTheme();
 const PARAMS = [
   { g: "Tuning", id: "btune", label: "Bank tune", off: 0x14, kind: "tune" },
   { g: "Tuning", id: "ltune", label: "Loop tune", off: 0x15, kind: "tune" },
@@ -524,20 +552,20 @@ function drawEnv(cv, h, color = FG) {
   const padL = 38, padR = 12, padT = 20, padB = 24, PW = W - padL - padR, PH = H - padT - padB;
   const X = f => padL + f * PW, Y = lv => padT + PH - lv / 127 * PH;
   const pts = [[xs[0], 0], [xs[1], L[1]], [xs[2], L[2]], [xs[3], L[3]], [xs[4], L[3]], [xs[5], 0]];
-  g.strokeStyle = "#2f343e"; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, padT); g.lineTo(padL, padT + PH); g.lineTo(W - padR, padT + PH); g.stroke();
-  g.fillStyle = "#9aa1ad"; g.font = "10px Michroma, sans-serif"; g.fillText("Level", 4, 11); g.fillText("127", 6, padT + 4); g.fillText("0", 24, padT + PH);
-  g.setLineDash([3, 3]); g.strokeStyle = "#555"; [xs[0], xs[4]].forEach(f => { g.beginPath(); g.moveTo(X(f), padT); g.lineTo(X(f), padT + PH); g.stroke(); }); g.setLineDash([]);
-  g.fillStyle = "#9aa1ad"; g.fillText("Key ON", X(xs[0]), H - 7); g.fillText("Key OFF", X(xs[4]) - 18, H - 7);
+  g.strokeStyle = TH.line; g.lineWidth = 1; g.beginPath(); g.moveTo(padL, padT); g.lineTo(padL, padT + PH); g.lineTo(W - padR, padT + PH); g.stroke();
+  g.fillStyle = TH.dim; g.font = "10px Michroma, sans-serif"; g.fillText("Level", 4, 11); g.fillText("127", 6, padT + 4); g.fillText("0", 24, padT + PH);
+  g.setLineDash([3, 3]); g.strokeStyle = TH.dim; [xs[0], xs[4]].forEach(f => { g.beginPath(); g.moveTo(X(f), padT); g.lineTo(X(f), padT + PH); g.stroke(); }); g.setLineDash([]);
+  g.fillStyle = TH.dim; g.fillText("Key ON", X(xs[0]), H - 7); g.fillText("Key OFF", X(xs[4]) - 18, H - 7);
   g.globalAlpha = 0.16; g.fillStyle = color; g.beginPath(); g.moveTo(X(0), Y(0)); pts.forEach(([f, lv]) => g.lineTo(X(f), Y(lv))); g.closePath(); g.fill(); g.globalAlpha = 1;
   g.strokeStyle = color; g.lineWidth = 2.2; g.beginPath(); pts.forEach(([f, lv], k) => k ? g.lineTo(X(f), Y(lv)) : g.moveTo(X(f), Y(lv))); g.stroke(); g.lineWidth = 1;
   // point labels: merge points that land on the same spot ("P1–3")
   g.font = "10px Michroma, sans-serif"; let k = 1;
   while (k <= 4) { let j = k; while (j < 4 && Math.hypot(X(pts[j + 1][0]) - X(pts[k][0]), Y(pts[j + 1][1]) - Y(pts[k][1])) < 9) j++;
-    const [f, lv] = pts[k]; g.fillStyle = "#e6e8ec"; g.beginPath(); g.arc(X(f), Y(lv), 3.5, 0, 7); g.fill();
+    const [f, lv] = pts[k]; g.fillStyle = TH.fg; g.beginPath(); g.arc(X(f), Y(lv), 3.5, 0, 7); g.fill();
     g.fillText(j > k ? `P${k}–${j}` : `P${k}`, X(f) + 4, Math.max(10, Y(lv) - 5)); k = j + 1; }
   // rate labels on segments long enough to carry one
   [[0, 1], [1, 2], [2, 3], [4, 5]].forEach(([i, j], r) => { const x1 = X(pts[i][0]), y1 = Y(pts[i][1]), x2 = X(pts[j][0]), y2 = Y(pts[j][1]);
-    if (Math.hypot(x2 - x1, y2 - y1) < 22) return; g.fillStyle = "#9aa1ad"; g.fillText("R" + (r + 1), (x1 + x2) / 2 + 4, (y1 + y2) / 2 + (r === 0 ? 10 : -4)); });
+    if (Math.hypot(x2 - x1, y2 - y1) < 22) return; g.fillStyle = TH.dim; g.fillText("R" + (r + 1), (x1 + x2) / 2 + 4, (y1 + y2) / 2 + (r === 0 ? 10 : -4)); });
 }
 function paramPanel(hdrs, onChange, color = FG) {
   const d = document.createElement("div"); d.className = "pgrid"; d.style.setProperty("--pc", color);
@@ -573,7 +601,7 @@ function audioOp(arr, a, b, op, gainDb) {
 function audioPanelHTML(selTxt) {
   return `<div class="row small" style="gap:6px;margin:6px 0">
     <button data-op="reverse">Reverse</button><button data-op="normalize">Normalize</button><button data-op="fadein">Fade in</button><button data-op="fadeout">Fade out</button><button data-op="silence">Silence</button>
-    <span>Gain <input type="range" class="gdb" min="-24" max="12" step="0.5" value="0" style="width:110px;vertical-align:middle"> <span class="mono gdv" style="color:var(--pc,#fff)">0 dB</span></span>
+    <span>Gain <input type="range" class="gdb" min="-24" max="12" step="0.5" value="0" style="width:110px;vertical-align:middle"> <span class="mono gdv" style="color:var(--pc,var(--fg))">0 dB</span></span>
     <button data-op="gain">Apply gain</button><button data-op="trim">Trim to selection</button>
     <span class="note">${selTxt}</span></div>`;
 }
@@ -751,14 +779,14 @@ function drawSlot(i, cv) {
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, q = s.out.q, n = Math.max(s.out.E + 10, 100);
   g.clearRect(0, 0, W, H);
   const col = FG;
-  if (s.loopOn) { g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(s.S / n * W, 0, (s.out.E - s.S) / n * W, H); }
-  if (s.sel) { g.fillStyle = "rgba(255,255,255,0.18)"; g.fillRect(s.sel[0] / n * W, 0, (s.sel[1] - s.sel[0]) / n * W, H); }
+  if (s.loopOn) { g.fillStyle = TH.ov(0.07); g.fillRect(s.S / n * W, 0, (s.out.E - s.S) / n * W, H); }
+  if (s.sel) { g.fillStyle = TH.ov(0.18); g.fillRect(s.sel[0] / n * W, 0, (s.sel[1] - s.sel[0]) / n * W, H); }
   g.strokeStyle = col; g.beginPath();
   for (let x = 0; x < W; x++) { const a = Math.floor(x / W * n), b = Math.floor((x + 1) / W * n); let mn = 0, mx = 0;
     for (let k = a; k < b; k++) { mn = Math.min(mn, q[k]); mx = Math.max(mx, q[k]); }
     g.moveTo(x + .5, H / 2 - mx / 2048 * H / 2); g.lineTo(x + .5, H / 2 - mn / 2048 * H / 2 + 1); }
   g.stroke();
-  if (s.loopOn) { g.strokeStyle = "rgba(255,255,255,0.55)"; g.setLineDash([4, 3]);
+  if (s.loopOn) { g.strokeStyle = TH.ov(0.55); g.setLineDash([4, 3]);
     for (const p of [s.S, s.out.E]) { g.beginPath(); g.moveTo(p / n * W, 0); g.lineTo(p / n * W, H); g.stroke(); } g.setLineDash([]); }
 }
 
@@ -812,19 +840,19 @@ function drawKbd(active = held) {
   const ww = W / whites.length; kbdGeom = []; const ord = bankOrder();
   const zoneIdx = n => { const si = zoneOf(n); return si < 0 ? -1 : (ord.length > 1 ? ord.indexOf(si) : 0); };
   whites.forEach((n, k) => { const x = k * ww; kbdGeom.push({ n, x, w: ww, y: Y0, h: KH, black: false });
-    g.fillStyle = active.has(n) ? "#fff" : "#d9dce2"; g.fillRect(x + 1, Y0, ww - 2, KH);
+    g.fillStyle = active.has(n) ? (TH.light ? "#d6f3f0" : "#fff") : TH.kwh; g.fillRect(x + 1, Y0, ww - 2, KH);
     const z = zoneIdx(n); if (z >= 0) { g.fillStyle = ZONE_COL[z]; g.fillRect(x + 1, H - 14, ww - 2, 14); }
     if (n % 12 === 0) { g.fillStyle = "#333"; g.font = "11px Michroma, sans-serif"; g.fillText(noteName(n), x + 3, H - 18); }
     if (n < 36 || n > 84) { g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(x + 1, Y0, ww - 2, KH - 14); } });
   whites.forEach((n, k) => { if (n + 1 <= KHI && isBlack(n + 1)) { const x = (k + 1) * ww - ww * 0.32, w = ww * 0.64, h = KH * 0.6;
     kbdGeom.push({ n: n + 1, x, w, y: Y0, h, black: true });
-    g.fillStyle = active.has(n + 1) ? "#666" : "#1a1c20"; g.fillRect(x, Y0, w, h);
+    g.fillStyle = active.has(n + 1) ? "#666" : TH.kbk; g.fillRect(x, Y0, w, h);
     const z = zoneIdx(n + 1); if (z >= 0) { g.fillStyle = ZONE_COL[z]; g.fillRect(x, Y0 + h - 5, w, 5); } } });
   // root markers
   ord.forEach(si => { const r = slots[si].root; const kg = kbdGeom.find(k => k.n === r); if (!kg) return;
     g.fillStyle = "#111"; g.beginPath(); g.arc(kg.x + kg.w / 2, kg.black ? Y0 + kg.h - 12 : H - 26, 4, 0, 7); g.fill(); });
   // zone bar
-  g.fillStyle = "#101216"; g.fillRect(0, 0, W, KBAR);
+  g.fillStyle = TH.cv; g.fillRect(0, 0, W, KBAR);
   if (ord.length) {
     const sp = getSplits(), act = activeSplits();
     const edges = [0, ...act.map(k => boundaryX(sp[k]) ?? W), W];
@@ -837,10 +865,10 @@ function drawKbd(active = held) {
       if (x1 - x0 > tw + 8) g.fillText(label, (x0 + x1) / 2 - tw / 2, KBAR / 2 + 4);
     }
     act.forEach(k => { const x = boundaryX(sp[k]); if (x == null) return; const hot = dragSplit === k || hoverSplit === k;
-      g.fillStyle = hot ? "#fff" : "#e6e8ec"; g.fillRect(x - (hot ? 3 : 2), 0, hot ? 6 : 4, KBAR);
-      g.strokeStyle = hot ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.45)"; g.setLineDash([3, 3]);
+      g.fillStyle = TH.fg; g.fillRect(x - (hot ? 3 : 2), 0, hot ? 6 : 4, KBAR);
+      g.strokeStyle = hot ? TH.ov(0.9) : TH.ov(0.45); g.setLineDash([3, 3]);
       g.beginPath(); g.moveTo(x, KBAR); g.lineTo(x, H); g.stroke(); g.setLineDash([]);
-      for (const dy of [-5, 0, 5]) { g.fillStyle = "#333"; g.fillRect(x - 1, KBAR / 2 + dy - 1, 2, 2); }
+      for (const dy of [-5, 0, 5]) { g.fillStyle = TH.cv; g.fillRect(x - 1, KBAR / 2 + dy - 1, 2, 2); }
       if (hot) { const t = `split ${k + 1}: ${noteName(sp[k])} | ${noteName(sp[k] + 1)}`; g.font = "bold 12px Michroma, sans-serif";
         const tw = g.measureText(t).width + 12, bx = Math.min(W - tw - 2, Math.max(2, x - tw / 2));
         g.fillStyle = "rgba(0,0,0,0.85)"; g.fillRect(bx, KBAR + 4, tw, 20); g.fillStyle = "#fff"; g.fillText(t, bx + 6, KBAR + 18); } });
@@ -1166,7 +1194,7 @@ function renderLibrary() {
   t.innerHTML = `<tr><th>Name</th><th>Source</th><th>Structure</th><th>Disks</th><th>Rate</th><th>Root(s)</th><th>Loop</th><th></th></tr>`;
   library.forEach((snd, i) => {
     const vs = libVoices(snd), ps = vs.map(v => libVoiceParams(snd, v)), nm = snd.disks[snd.banks.find(b => snd.disks[b])].name.trim();
-    const tr = document.createElement("tr"); if (i === libSel) tr.style.background = "#262b35";
+    const tr = document.createElement("tr"); if (i === libSel) tr.style.background = "var(--sel)";
     tr.innerHTML = `<td class="mono">${nm}${libEdited(snd) ? ` <span class="pill warn">edited</span>` : ""}</td><td class="small" title="${snd.src}">${snd.src.length > 46 ? "…" + snd.src.slice(-45) : snd.src}</td>
       <td>${STRUCT[snd.structure] ?? snd.structure}</td><td>${snd.missing.length ? `<span class="pill bad">missing ${snd.missing.map(b => "ABCD"[b]).join("")}</span>` : snd.banks.length}</td>
       <td>${[...new Set(ps.map(p => p.R / 1000))].join("/")} kHz</td><td>${ps.map(p => noteName(p.root)).join(" ")}</td><td>${[...new Set(ps.map(p => LOOPT[p.lt]))].join("/")}</td>
@@ -1210,7 +1238,7 @@ function libEditor(snd, i) {
     const lbl = v.banks.map(b => "ABCD"[b]).join(""), sel = snd.vsel[k], p = libVoiceParams(snd, v);
     const box = document.createElement("details"); box.className = "adv"; box.open = !!snd.vopen[k];
     box.innerHTML = `<summary>Voice ${lbl}: audio &amp; sound parameters</summary>
-      <canvas width="1100" height="110" style="width:100%;height:110px;background:#101216;border-radius:5px;display:block;margin:6px 0;cursor:pointer"></canvas>
+      <canvas width="1100" height="110" style="width:100%;height:110px;background:var(--cv);border-radius:5px;display:block;margin:6px 0;cursor:pointer"></canvas>
       ${audioPanelHTML(sel ? `selection ${((sel[1] - sel[0]) / p.R * 1000).toFixed(0)} ms` : "drag on the waveform to select · ops apply to the whole voice otherwise · click to play the root")}
       <div class="pbox"></div>`;
     box.ontoggle = () => { snd.vopen[k] = box.open; };
@@ -1240,14 +1268,14 @@ function libEditor(snd, i) {
 }
 function drawLibVoice(cv, s, p, sel, color = FG) {
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, n = s.length; g.clearRect(0, 0, W, H);
-  if (p.loop) { g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(p.loop[0] / n * W, 0, (p.loop[1] - p.loop[0]) / n * W, H); }
-  if (sel) { g.fillStyle = "rgba(255,255,255,0.18)"; g.fillRect(sel[0] / n * W, 0, (sel[1] - sel[0]) / n * W, H); }
+  if (p.loop) { g.fillStyle = TH.ov(0.07); g.fillRect(p.loop[0] / n * W, 0, (p.loop[1] - p.loop[0]) / n * W, H); }
+  if (sel) { g.fillStyle = TH.ov(0.18); g.fillRect(sel[0] / n * W, 0, (sel[1] - sel[0]) / n * W, H); }
   g.strokeStyle = color; g.beginPath();
   for (let x = 0; x < W; x++) { const a = Math.floor(x / W * n), b = Math.floor((x + 1) / W * n); let mn = 0, mx = 0;
     for (let k = a; k < b; k++) { if (s[k] < mn) mn = s[k]; if (s[k] > mx) mx = s[k]; }
     g.moveTo(x + .5, H / 2 - mx / 2048 * H / 2); g.lineTo(x + .5, H / 2 - mn / 2048 * H / 2 + 1); }
   g.stroke();
-  g.strokeStyle = "rgba(255,255,255,0.55)"; g.setLineDash([4, 3]);
+  g.strokeStyle = TH.ov(0.55); g.setLineDash([4, 3]);
   for (const x of [p.ST, p.END, ...(p.loop ? [p.loop[0]] : [])]) { g.beginPath(); g.moveTo(x / n * W, 0); g.lineTo(x / n * W, H); g.stroke(); }
   g.setLineDash([]);
 }
@@ -1297,7 +1325,7 @@ function wire() {
   window.onkeyup = e => { const k = KEYMAP.indexOf(e.key.toLowerCase()); if (k >= 0) noteOff((octave + 1) * 12 + k); };
   renderSlots(); drawKbd();
 }
-loadTemplates().then(() => { wire(); if (document.fonts) document.fonts.ready.then(() => { drawKbd(); renderSlots(); renderLibrary(); }); log("Ready. S-10 templates loaded and verified."); })
+loadTemplates().then(() => { wire(); setTheme(TH.light ? "light" : "dark", false); $("themeBtn").onclick = () => setTheme(TH.light ? "dark" : "light", true); if (document.fonts) document.fonts.ready.then(() => { drawKbd(); renderSlots(); renderLibrary(); }); log("Ready. S-10 templates loaded and verified."); })
   .catch(e => { document.body.insertAdjacentHTML("afterbegin", `<div style="background:#3a1f1f;padding:12px">Startup error: ${e.message}. Use a recent Chrome.</div>`); });
 </script>
 </body>
