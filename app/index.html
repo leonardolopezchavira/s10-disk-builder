@@ -62,7 +62,14 @@ table.insp th{color:var(--dim);font-weight:600}
 .pgroup{min-width:230px;flex:1}
 .pgt{color:var(--accent2);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
 .prow{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0}
-.prow input[type=range]{width:100%;accent-color:var(--accent2)}
+.prow input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:14px;background:transparent;margin:0;cursor:pointer}
+.prow input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--pc,#3fb6a8) var(--fill,50%),#3a404b var(--fill,50%))}
+.prow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:var(--pc,#3fb6a8);margin-top:-4px;border:none;box-shadow:0 0 0 2px #1c1f26}
+.prow input[type=range]::-moz-range-track{height:2px;background:#3a404b;border-radius:1px}
+.prow input[type=range]::-moz-range-progress{height:2px;background:var(--pc,#3fb6a8)}
+.prow input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--pc,#3fb6a8);border:none}
+.prow input[type=checkbox]{accent-color:var(--pc,#3fb6a8)}
+.prow .pv{color:var(--pc,#9aa1ad)}
 .envcv{width:100%;max-width:460px;height:150px;background:#101216;border-radius:5px;display:block;margin:2px 0 6px}
 details.adv{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 details.adv summary{cursor:pointer;color:var(--dim);font-size:12px}
@@ -500,7 +507,7 @@ const fmtP = (p, v) => p.kind === "tune" && v > 0 ? "+" + v : String(v);
 /* Envelope graph in the style of the S-10 manual: Key ON -> R1 -> Point 1 (L1) -> R2 -> Point 2 (L2) -> R3 -> Point 3 (L3,
    held while the key is down) -> Key OFF -> R4 -> 0. A rate sets the slope (higher = steeper/faster); the time axis is
    illustrative, not the S-10's exact timing. */
-function drawEnv(cv, h) {
+function drawEnv(cv, h, color = ZONE_COL[1]) {
   const g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
   const v = id => pGet(h, PARAMS.find(p => p.id === id));
   const L = [0, v("l1"), v("l2"), v("l3"), 0], Rt = [v("r1"), v("r2"), v("r3"), v("r4")];
@@ -517,8 +524,8 @@ function drawEnv(cv, h) {
   g.fillStyle = "#9aa1ad"; g.font = "10px sans-serif"; g.fillText("Level", 4, 11); g.fillText("127", 6, padT + 4); g.fillText("0", 18, padT + PH);
   g.setLineDash([3, 3]); g.strokeStyle = "#555"; [xs[0], xs[4]].forEach(f => { g.beginPath(); g.moveTo(X(f), padT); g.lineTo(X(f), padT + PH); g.stroke(); }); g.setLineDash([]);
   g.fillStyle = "#9aa1ad"; g.fillText("Key ON", X(xs[0]), H - 7); g.fillText("Key OFF", X(xs[4]) - 18, H - 7);
-  g.fillStyle = "rgba(63,182,168,0.14)"; g.beginPath(); g.moveTo(X(0), Y(0)); pts.forEach(([f, lv]) => g.lineTo(X(f), Y(lv))); g.closePath(); g.fill();
-  g.strokeStyle = ZONE_COL[1]; g.lineWidth = 2.2; g.beginPath(); pts.forEach(([f, lv], k) => k ? g.lineTo(X(f), Y(lv)) : g.moveTo(X(f), Y(lv))); g.stroke(); g.lineWidth = 1;
+  g.globalAlpha = 0.16; g.fillStyle = color; g.beginPath(); g.moveTo(X(0), Y(0)); pts.forEach(([f, lv]) => g.lineTo(X(f), Y(lv))); g.closePath(); g.fill(); g.globalAlpha = 1;
+  g.strokeStyle = color; g.lineWidth = 2.2; g.beginPath(); pts.forEach(([f, lv], k) => k ? g.lineTo(X(f), Y(lv)) : g.moveTo(X(f), Y(lv))); g.stroke(); g.lineWidth = 1;
   // point labels: merge points that land on the same spot ("P1–3")
   g.font = "10px sans-serif"; let k = 1;
   while (k <= 4) { let j = k; while (j < 4 && Math.hypot(X(pts[j + 1][0]) - X(pts[k][0]), Y(pts[j + 1][1]) - Y(pts[k][1])) < 9) j++;
@@ -528,8 +535,9 @@ function drawEnv(cv, h) {
   [[0, 1], [1, 2], [2, 3], [4, 5]].forEach(([i, j], r) => { const x1 = X(pts[i][0]), y1 = Y(pts[i][1]), x2 = X(pts[j][0]), y2 = Y(pts[j][1]);
     if (Math.hypot(x2 - x1, y2 - y1) < 22) return; g.fillStyle = "#9aa1ad"; g.fillText("R" + (r + 1), (x1 + x2) / 2 + 4, (y1 + y2) / 2 + (r === 0 ? 10 : -4)); });
 }
-function paramPanel(hdrs, onChange) {
-  const d = document.createElement("div"); d.className = "pgrid";
+function paramPanel(hdrs, onChange, color = ZONE_COL[1]) {
+  const d = document.createElement("div"); d.className = "pgrid"; d.style.setProperty("--pc", color);
+  const fill = el => el.type === "range" && el.style.setProperty("--fill", ((el.value - el.min) / (el.max - el.min) * 100) + "%");
   d.innerHTML = [...new Set(PARAMS.map(p => p.g))].map(g => `<div class="pgroup"><div class="pgt">${g}</div>${PARAMS.filter(p => p.g === g).map(p => {
     const v = pGet(hdrs[0], p);
     if (p.kind === "scan") return `<label class="prow"><span>${p.label}</span><select data-p="${p.id}">${SCAN.map((s, k) => `<option value="${k}" ${k === v ? "selected" : ""}>${s}</option>`).join("")}</select><span></span></label>`;
@@ -539,10 +547,11 @@ function paramPanel(hdrs, onChange) {
   }).join("")}</div>`).join("");
   const envG = [...d.querySelectorAll(".pgt")].find(x => x.textContent === "Envelope");
   const ecv = document.createElement("canvas"); ecv.width = 460; ecv.height = 150; ecv.className = "envcv"; ecv.title = "Envelope shape (time axis is illustrative)";
-  envG.after(ecv); drawEnv(ecv, hdrs[0]);
+  envG.after(ecv); drawEnv(ecv, hdrs[0], color);
+  d.querySelectorAll("input[type=range]").forEach(fill);
   d.querySelectorAll("[data-p]").forEach(el => { const p = PARAMS.find(x => x.id === el.dataset.p);
     const upd = () => { const v = el.type === "checkbox" ? (el.checked ? 1 : 0) : +el.value; hdrs.forEach(h => pSet(h, p, v));
-      const pv = el.closest(".prow").querySelector(".pv"); if (pv) pv.textContent = fmtP(p, v); if (p.g === "Envelope") drawEnv(ecv, hdrs[0]); };
+      const pv = el.closest(".prow").querySelector(".pv"); if (pv) pv.textContent = fmtP(p, v); fill(el); if (p.g === "Envelope") drawEnv(ecv, hdrs[0], color); };
     el.oninput = upd; el.onchange = () => { upd(); onChange && onChange(); }; });
   return d;
 }
@@ -717,7 +726,7 @@ function renderSlots() {
     const cvs = el.querySelector("canvas");
     wireSelect(cvs, () => Math.max(s.out.E + 10, 100), () => s.sel, (sel, live) => { s.sel = sel && sel[1] - sel[0] > 8 ? sel : null; if (live) drawSlot(i, cvs); else renderSlots(); }, () => playNote(s.root, i, 1.6));
     const adv = el.querySelector("details.adv"); adv.ontoggle = () => { s.advOpen = adv.open; };
-    el.querySelector(".pbox").appendChild(paramPanel([s.ph], () => clearDisks()));
+    el.querySelector(".pbox").appendChild(paramPanel([s.ph], () => clearDisks(), ZONE_COL[Math.max(0, bankOrder().indexOf(i))] || ZONE_COL[0]));
     wireAudioPanel(adv, (op, db) => {
       const y = s.y, [a, b] = s.sel ? [Math.min(s.sel[0], y.length), Math.min(s.sel[1], y.length)] : [0, y.length];
       if (op === "trim") { if (!s.sel) return; s.y = y.slice(a, b); s.sel = null;
@@ -1200,11 +1209,12 @@ function libEditor(snd, i) {
     box.ontoggle = () => { snd.vopen[k] = box.open; };
     const cv = box.querySelector("canvas"), len = v.banks.length * NSAMP;
     const stream = () => { const s = new Int16Array(len); v.banks.forEach((b, j) => snd.samples[b] && s.set(snd.samples[b], j * NSAMP)); return s; };
-    const draw = () => drawLibVoice(cv, stream(), libVoiceParams(snd, v), snd.vsel[k]);
+    const vcol = ZONE_COL[k % 4];
+    const draw = () => drawLibVoice(cv, stream(), libVoiceParams(snd, v), snd.vsel[k], vcol);
     draw();
     wireSelect(cv, () => len, () => snd.vsel[k], (s2, live) => { snd.vsel[k] = s2 && s2[1] - s2[0] > 8 ? s2 : null; if (live) draw(); else renderLibrary(); },
       () => { const x = startLibVoice(snd, p.root); setTimeout(() => { x.gn.gain.setTargetAtTime(0, ctx().currentTime, 0.06); x.src.stop(ctx().currentTime + 0.4); }, 1500); });
-    box.querySelector(".pbox").appendChild(paramPanel(v.banks.filter(b => snd.disks[b]).map(b => snd.disks[b].hdr), () => renderLibrary()));
+    box.querySelector(".pbox").appendChild(paramPanel(v.banks.filter(b => snd.disks[b]).map(b => snd.disks[b].hdr), () => renderLibrary(), vcol));
     wireAudioPanel(box, (op, db) => {
       const s = stream(), sl = snd.vsel[k], [a, b] = sl ? sl : [0, len];
       if (op === "trim") { if (!sl) return; const part = s.slice(a, b); s.fill(0); s.set(part, 0);
@@ -1221,11 +1231,11 @@ function libEditor(snd, i) {
   });
   return d;
 }
-function drawLibVoice(cv, s, p, sel) {
+function drawLibVoice(cv, s, p, sel, color = ZONE_COL[1]) {
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, n = s.length; g.clearRect(0, 0, W, H);
   if (p.loop) { g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(p.loop[0] / n * W, 0, (p.loop[1] - p.loop[0]) / n * W, H); }
   if (sel) { g.fillStyle = "rgba(63,182,168,0.25)"; g.fillRect(sel[0] / n * W, 0, (sel[1] - sel[0]) / n * W, H); }
-  g.strokeStyle = ZONE_COL[1]; g.beginPath();
+  g.strokeStyle = color; g.beginPath();
   for (let x = 0; x < W; x++) { const a = Math.floor(x / W * n), b = Math.floor((x + 1) / W * n); let mn = 0, mx = 0;
     for (let k = a; k < b; k++) { if (s[k] < mn) mn = s[k]; if (s[k] > mx) mx = s[k]; }
     g.moveTo(x + .5, H / 2 - mx / 2048 * H / 2); g.lineTo(x + .5, H / 2 - mn / 2048 * H / 2 + 1); }
