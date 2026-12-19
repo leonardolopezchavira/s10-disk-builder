@@ -52,6 +52,7 @@ Tested on a Roland S-10 with a Gotek running Quick Disk firmware (`.qd` images i
 - **HxC QuickDisk Toolkit** by Jean-François Del Nero ([jfdelnero/HXCFE_QuickDisk_Toolkit](https://github.com/jfdelnero/HXCFE_QuickDisk_Toolkit), GPL v2 or later): reference for the `.qd` container, MFM encoding, sync words and CRC. Reimplemented here; this project's sample packing and parameter map correct and extend its Roland notes.
 - **FlashFloppy** by Keir Fraser: the Gotek Quick Disk firmware.
 - Loop-finding approach informed by [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer), [Loopino](https://github.com/brummer10/Loopino), [LoopSeek](https://loopseek.app/), [aloop](https://github.com/brummer10/aloop), [LoopMyWav](https://github.com/ecashin/LoopMyWav) and [PyMusicLooper](https://github.com/arkrow/PyMusicLooper).
+- Interface font: [Orbitron](https://github.com/theleagueof/orbitron) by The Orbitron Project Authors, SIL Open Font License 1.1 (`app/fonts/Orbitron-OFL.txt`), embedded in the app.
 - S-10 sysex address map cross-checked against Espen Kraft's S-10 web editor and the S-10 Manager tech notes (sgroup.ca).
 
 Roland and S-10 are trademarks of Roland Corporation. This project is not affiliated with Roland. No Roland firmware or manuals are included.
