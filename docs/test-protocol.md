@@ -38,6 +38,7 @@ Bit-exact test sounds were loaded into the S-10 as sysex (`test-data/signals/*.s
 | M2Retest | M2 with split points E2 / F#3 / G#4 | split points | `0x1E–0x20` |
 | M3 | slow ramp in AB | — | two-disk continuity |
 | M4 | slow ramp in ABCD | — | four-disk continuity |
+| M5 | W3's square (A) and saw (B) in A/B split structure, split G3 | structure | structure `7`, A/B split point in `0x1F` |
 
 Note: T5a–T5f were made cumulatively (each on top of the previous one); each step still changed exactly one thing.
 
@@ -57,4 +58,5 @@ Note: T5a–T5f were made cumulatively (each on top of the previous one); each s
 | W5a / W5b | ABCD: sine C4, one-shot, 4.37 s, same two variants | **Result (2026-11-30): W5a clicks (A→B boundary), W5b plays seamlessly** across all four banks: upper-half address flag and plain layout confirmed |
 | W6 | ABCD: sine C4 with a 1.27 s loop spanning banks B–C ("LOOP ABCD"), loop type AUTO (`4E`) | **Result: click at ~1.1 s, then a clean loop.** An S-10 re-save showed bank A's last 4 samples zeroed (moved to the end of D) after loading |
 | W7 | W6 with loop type MANUAL (`8E`) ("MANUALLP") | **Result (2026-12-18): loops with no clicks.** AUTO is the cause; the writer now always uses MANUAL. (One "I/O Error 2" on disk D cleared after restarting the S-10: a read glitch, not a data problem) |
+| W9 A–B | app-built 2-disk A/B set: square C2 (A), saw C5 (B), split E3 ("TWOSPLIT") | pending: square up to E3, saw from F3 up, both in tune and looping cleanly |
 | W8 | W2 with loop type MANUAL ("MANUALLP1") | **Result (2026-12-18): short saw attack once, then a clean triangle loop with no clicks.** MANUAL confirmed for single-bank sounds |

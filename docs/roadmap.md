@@ -18,7 +18,7 @@ A single offline HTML app for Chrome; see [disk-builder.md](disk-builder.md).
 | 1.6 | Export 1 or 4 `.qd` files, zip, Gotek indexed names | done |
 | 1.7 | Self-verification + inspector | done |
 | 1.8 | AB / ABCD long-sample structures | done; confirmed on hardware (W4/W5 one-shot, W7 looped) |
-| 1.9 | 2-disk A/B split for two samples | needs a structure-7 test disk |
+| 1.9 | 2-disk A/B split for two samples | built (format from M5); hardware test W9 pending |
 | 1.10 | Bank tune, envelope, level editing | needs parameter mapping |
 
 ## Phase 2: sysex libraries

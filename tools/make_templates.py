@@ -7,6 +7,7 @@ timing and gaps) with its name set to TEMPLATE and its audio zeroed:
   A..D     <- test-data/phase0/M2Retest_*.qd  (A/B/C/D split set)
   AB_*     <- test-data/phase0/M3_*.qd        (AB long sample, 2 disks)
   ABCD_*   <- test-data/phase0/M4_*.qd        (ABCD long sample, 4 disks)
+  S2_*     <- test-data/phase0/M5_*.qd        (A/B split set, 2 disks)
 
 Usage: python tools/make_templates.py > templates.js
 Copyright (C) 2026 Leonardo Lopez Chavira and contributors. GPL-3.0-or-later.
@@ -19,7 +20,8 @@ from rolandqd import read_blocks, build_block2, build_block3, write_image, crc16
 ROOT = os.path.join(os.path.dirname(__file__), '..', 'test-data', 'phase0')
 SOURCES = {'single': 'T5.qd', 'A': 'M2Retest_A.qd', 'B': 'M2Retest_B.qd', 'C': 'M2Retest_C.qd', 'D': 'M2Retest_D.qd',
            'AB_A': 'M3_A.qd', 'AB_B': 'M3_B.qd',
-           'ABCD_A': 'M4_A.qd', 'ABCD_B': 'M4_B.qd', 'ABCD_C': 'M4_C.qd', 'ABCD_D': 'M4_D.qd'}
+           'ABCD_A': 'M4_A.qd', 'ABCD_B': 'M4_B.qd', 'ABCD_C': 'M4_C.qd', 'ABCD_D': 'M4_D.qd',
+           'S2_A': 'M5_A.qd', 'S2_B': 'M5_B.qd'}
 
 out = {}
 for key, fname in SOURCES.items():

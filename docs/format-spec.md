@@ -40,7 +40,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 
 | Offset | Meaning | Values seen | Confidence |
 |---|---|---|---|
-| `0x04` | high nibble = **bank / disk index** (0=A … 3=D); low nibble = **structure** | `0–3` single A–D; `4` AB; `6` ABCD; `7` A/B split; `A` A/B/C/D split. Likely also 5 CD, 8 C/D, 9 AB/CD | Confirmed for 0, 1, 4, 6, A; 7 high; 5/8/9 inferred |
+| `0x04` | high nibble = **bank / disk index** (0=A … 3=D); low nibble = **structure** | `0–3` single A–D; `4` AB; `6` ABCD; `7` A/B split; `A` A/B/C/D split. Likely also 5 CD, 8 C/D, 9 AB/CD | Confirmed for 0, 1, 4, 6, 7, A; 5/8/9 inferred |
 | `0x05` | Flags: **bit 0 = 15 kHz**; **bits 6–7 = loop type**: `00` one-shot, `01` (`4E`) **AUTO**, `10` (`8E`) **MANUAL** | `0E`, `4E`, `8E` | Confirmed (W2/W3 Auto; W7 long and W8 single-bank Manual). With AUTO the S-10 overwrites the last 4 samples of bank A on load, which clicks in AB/ABCD sounds; the writer always uses MANUAL |
 | `0x06` | **Recording key** (MIDI note; `3C` = C4) | `24`, `30`, `3C`, `48` (W3) | Confirmed |
 | `0x08–0x09` | **ST**, start point (word address) | `0000`; `8000` for banks B and D | Confirmed |
@@ -53,7 +53,8 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 | `0x1A` | `FF` on S-10-recorded samples only | `9B` / `FF` | Unknown, not needed |
 | `0x1E–0x20` | **Three split points** (highest key of each lower section, MIDI note) | default `2F 3B 47` = B2/B3/B4; M2Retest `28 36 44` = E2/F#3/G#4; W3 `2A 36 42` | Confirmed |
 
-- **Split points:** the S-10 stores the user's split points on disk A only (disks B–D keep the defaults). The writer puts them on all four disks, which works (W3).
+- **Split points:** the S-10 stores the user's split points on disk A only (disks B–D keep the defaults). The writer puts them on every disk of the set, which works (W3).
+- **A/B split (structure 7, 2 disks):** the single split point is the **middle** byte `0x1F` (highest key of A); the S-10 writes `0x1E` = C1 (`18`) and `0x20` = G7 (`67`) around it (M5: `18 37 67`, split G3; T5d: `18 3C 67`, split C4).
 - **Addressing:** memory is 131,072 words: A = `0x00000–0x07FFF`, B = `0x08000–0x0FFFF`, C = `0x10000–0x17FFF`, D = `0x18000–0x1FFFF`. A point is stored as its low 16 bits, plus a half flag in `0x12` / `0x13` (lower = A/B, upper = C/D). So an ABCD sound ending at 131,071 is stored as END `FFFF` with `0x12` low nibble `2`. Every disk of a set carries the same points.
 - The remaining header bytes up to `0xA3` stay constant (envelope, level, tune and so on are not mapped yet; they're copied from the template).
 

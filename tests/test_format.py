@@ -84,6 +84,15 @@ def test_long_sample_disks():
         if quirk: s[N - 4:N] = ds[-1]['samples'][N - 4:]   # undo the tail quirk (W4a/W5a only)
         assert np.abs(np.diff(s[:end - 40])).max() < 200, prefix   # continuous across bank boundaries
 
+def test_ab_split_set():
+    # S-10-written A/B split (M5, split G3 on the display) and the app-built W9 (split E3)
+    a, b = q.read_disk(os.path.join(P0, 'M5_A.qd')), q.read_disk(os.path.join(P0, 'M5_B.qd'))
+    assert (a['structure'], a['bank'], b['structure'], b['bank']) == (7, 0, 7, 1)
+    assert a['splits'] == [24, 55, 103]                     # C1 / G3 / G7: the A/B split is the middle byte
+    for x in 'AB':
+        d = q.read_disk(os.path.join(WR, f'W9_TWOSPLIT_{x}.qd'))
+        assert all(d['crc_ok']) and d['structure'] == 7 and d['splits'] == [24, 52, 103] and d['loop_mode'] == 2
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     for t in tests:
