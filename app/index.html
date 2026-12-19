@@ -60,14 +60,14 @@ table.insp th{color:var(--dim);font-weight:600}
 #log{max-height:120px;overflow:auto;color:var(--dim)}
 .pgrid{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
 .pgroup{min-width:230px;flex:1}
-.pgt{color:var(--accent2);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
+.pgt{color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
 .prow{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0}
-.prow input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:14px;background:transparent;margin:0;cursor:pointer}
-.prow input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--pc,#3fb6a8) var(--fill,50%),#3a404b var(--fill,50%))}
-.prow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:var(--pc,#3fb6a8);margin-top:-4px;border:none;box-shadow:0 0 0 2px #1c1f26}
-.prow input[type=range]::-moz-range-track{height:2px;background:#3a404b;border-radius:1px}
-.prow input[type=range]::-moz-range-progress{height:2px;background:var(--pc,#3fb6a8)}
-.prow input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--pc,#3fb6a8);border:none}
+.prow input[type=range],input.gdb{width:100%;-webkit-appearance:none;appearance:none;height:14px;background:transparent;margin:0;cursor:pointer}
+.prow input[type=range]::-webkit-slider-runnable-track,input.gdb::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--pc,#3fb6a8) var(--fill,50%),#3a404b var(--fill,50%))}
+.prow input[type=range]::-webkit-slider-thumb,input.gdb::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:var(--pc,#3fb6a8);margin-top:-4px;border:none;box-shadow:0 0 0 2px #1c1f26}
+.prow input[type=range]::-moz-range-track,input.gdb::-moz-range-track{height:2px;background:#3a404b;border-radius:1px}
+.prow input[type=range]::-moz-range-progress,input.gdb::-moz-range-progress{height:2px;background:var(--pc,#3fb6a8)}
+.prow input[type=range]::-moz-range-thumb,input.gdb::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--pc,#3fb6a8);border:none}
 .prow input[type=checkbox]{accent-color:var(--pc,#3fb6a8)}
 .prow .pv{color:var(--pc,#9aa1ad)}
 .envcv{width:100%;max-width:460px;height:150px;background:#101216;border-radius:5px;display:block;margin:2px 0 6px}
@@ -569,13 +569,15 @@ function audioOp(arr, a, b, op, gainDb) {
 function audioPanelHTML(selTxt) {
   return `<div class="row small" style="gap:6px;margin:6px 0">
     <button data-op="reverse">Reverse</button><button data-op="normalize">Normalize</button><button data-op="fadein">Fade in</button><button data-op="fadeout">Fade out</button><button data-op="silence">Silence</button>
-    <span>Gain <input type="range" class="gdb" min="-24" max="12" step="0.5" value="0" style="width:90px;vertical-align:middle"> <span class="mono gdv">0 dB</span></span>
+    <span>Gain <input type="range" class="gdb" min="-24" max="12" step="0.5" value="0" style="width:110px;vertical-align:middle"> <span class="mono gdv" style="color:var(--pc,#9aa1ad)">0 dB</span></span>
     <button data-op="gain">Apply gain</button><button data-op="trim">Trim to selection</button>
     <span class="note">${selTxt}</span></div>`;
 }
-function wireAudioPanel(root, apply) {
+function wireAudioPanel(root, apply, color) {
   const g = root.querySelector(".gdb"), gv = root.querySelector(".gdv");
-  g.oninput = () => gv.textContent = (+g.value > 0 ? "+" : "") + g.value + " dB";
+  if (color) root.style.setProperty("--pc", color);
+  const fill = () => g.style.setProperty("--fill", ((g.value - g.min) / (g.max - g.min) * 100) + "%"); fill();
+  g.oninput = () => { gv.textContent = (+g.value > 0 ? "+" : "") + g.value + " dB"; fill(); };
   root.querySelectorAll("[data-op]").forEach(b => b.onclick = () => apply(b.dataset.op, +g.value));
 }
 /* drag on a waveform canvas to select; a plain click calls onClick */
@@ -733,7 +735,7 @@ function renderSlots() {
         const p = s.f0 ? s.R / s.f0 : null; s.cands = findLoops(s.y, s.R, p, s.ME); s.ci = 0;
         if (s.cands.length) { s.S = s.cands[0].S; s.E = s.cands[0].E; } else { s.loopOn = false; s.S = 0; s.E = s.y.length - 1; } }
       else audioOp(y, a, b, op, db);
-      finalize(s); renderSlots(); clearDisks(); });
+      finalize(s); renderSlots(); clearDisks(); }, ZONE_COL[Math.max(0, bankOrder().indexOf(i))] || ZONE_COL[0]);
     wrap.appendChild(el);
     drawSlot(i, el.querySelector("canvas"));
   });
@@ -1226,7 +1228,7 @@ function libEditor(snd, i) {
         snd.vsel[k] = null; }
       else audioOp(s, a, b, op, db);
       v.banks.forEach((bk, j) => { if (snd.samples[bk]) snd.samples[bk] = s.slice(j * NSAMP, (j + 1) * NSAMP); });
-      snd.audioEdited = true; snd._buf = null; renderLibrary(); });
+      snd.audioEdited = true; snd._buf = null; renderLibrary(); }, vcol);
     d.appendChild(box);
   });
   return d;
