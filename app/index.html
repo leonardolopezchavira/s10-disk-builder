@@ -33,7 +33,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:12px/1.6 "Michroma",-a
 header{padding:18px 24px 10px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
 header h1{margin:0;font-size:22px;letter-spacing:1px;font-weight:400}
 header .sub{color:var(--dim)}
-main{padding:16px 24px 60px;max-width:1280px}
+main{padding:16px 24px 60px;max-width:1760px}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0 0 16px}
 section h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--dim);font-weight:600}
 .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
@@ -46,20 +46,30 @@ button.primary{background:var(--accent2);border-color:var(--accent2);color:#1416
 button.primary:hover{border-color:var(--fg)}
 button:disabled{opacity:.4;cursor:default}
 .mono{font-family:"Michroma",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
-.slot{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;position:relative;min-height:150px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
+.slot{min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;position:relative;min-height:150px}
 .slot.drag{border-color:var(--accent)}
 .themebtn{margin-left:auto}
 .slot .tag{position:absolute;top:8px;right:10px;font-weight:700;font-size:13px;padding:1px 7px;border-radius:4px;color:#111}
 .slot .empty{color:var(--dim);text-align:center;padding:38px 8px;border:1px dashed var(--line);border-radius:6px;cursor:pointer}
-.slot .fname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.slot .fname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 48px)}
 .slot canvas{width:100%;height:84px;background:var(--cv);border-radius:5px;display:block;margin:6px 0;cursor:pointer}
-.slot .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:center;margin-top:4px}
+.slot .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;align-items:center;margin-top:4px}
 .slot .kv>span:nth-child(odd){color:var(--dim);font-size:12px}
+/* Adaptive layout: nothing may be wider than its box; long values wrap instead of running into neighbours */
+.slot .kv>*,.row>*,.pgroup,.disk{min-width:0}
+.slot .kv>span:nth-child(even){display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;overflow-wrap:anywhere}
+.slot .kv .pts{flex-basis:100%}
+.nud{white-space:nowrap;margin-right:6px}
+select,input[type=text],canvas{max-width:100%}
+.pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{white-space:nowrap}
+#libList{overflow-x:auto}
+@media (max-width:700px){header{padding:12px 14px 8px} header h1{font-size:18px} main{padding:12px 12px 40px} section{padding:12px}}
 .pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;background:var(--pill);color:var(--dim)}
 .pill.ok{background:var(--pillok);color:var(--ok)} .pill.warn{background:var(--pillwarn);color:var(--warn)} .pill.bad{background:var(--pillbad);color:var(--bad)}
 #kbd{width:100%;height:150px;display:block;background:var(--cv);border-radius:6px;cursor:pointer;touch-action:none}
-.disks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
+.disks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px;margin-top:10px}
 .disk{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px}
 .disk b{font-size:13px}
 .note{color:var(--dim);font-size:12px}
@@ -71,9 +81,9 @@ table.insp th{color:var(--dim);font-weight:600}
 .sp{flex:1}
 #log{max-height:120px;overflow:auto;color:var(--dim)}
 .pgrid{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
-.pgroup{min-width:230px;flex:1}
+.pgroup{flex:1 1 230px}
 .pgt{color:var(--fg);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
-.prow{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0}
+.prow{display:grid;grid-template-columns:minmax(0,96px) minmax(60px,1fr) 40px;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0}
 .prow input[type=range],input.gdb{width:100%;-webkit-appearance:none;appearance:none;height:14px;background:transparent;margin:0;cursor:pointer}
 .prow input[type=range]::-webkit-slider-runnable-track,input.gdb::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(to right,var(--pc,var(--fg)) var(--fill,50%),var(--trk) var(--fill,50%))}
 .prow input[type=range]::-webkit-slider-thumb,input.gdb::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:var(--pc,var(--fg));margin-top:-4px;border:none;box-shadow:0 0 0 2px #1c1f26}
@@ -739,8 +749,8 @@ function renderSlots() {
         <span>Root</span><span><select class="root">${rootOpts}</select> <span class="pill">${s.rootSrc}</span>${s.f0 ? ` <span class="pill ${Math.abs(cents) > 20 ? "warn" : ""}">${s.f0.toFixed(1)} Hz · ${cents >= 0 ? "+" : ""}${cents}¢</span>` : ""}</span>
         <span>Loop</span><span><label><input type="checkbox" class="loopOn" ${s.loopOn ? "checked" : ""} ${s.cands.length ? "" : "disabled"}> on</label>
           <select class="cand" ${s.loopOn && s.cands.length ? "" : "disabled"}>${candOpts || "<option>no loop found</option>"}</select></span>
-        <span>Points</span><span class="mono">${s.loopOn ? `start ${s.S} · end ${s.out.E} · len ${s.out.E - s.S}` : `one-shot · end ${s.out.E}`}
-          ${s.loopOn ? `<br><button class="nSm">◀</button> start <button class="nSp">▶</button> &nbsp; <button class="nEm">◀</button> end <button class="nEp">▶</button>` : ""}</span>
+        <span>Points</span><span><span class="mono pts">${s.loopOn ? `start ${s.S} · end ${s.out.E} · len ${s.out.E - s.S}` : `one-shot · end ${s.out.E}`}</span>
+          ${s.loopOn ? `<span class="nud"><button class="nSm">◀</button> start <button class="nSp">▶</button></span><span class="nud"><button class="nEm">◀</button> end <button class="nEp">▶</button></span>` : ""}</span>
         <span></span><span><button class="play">▶ Play root</button> <button class="del">Remove</button></span>
       </div>
       <details class="adv" ${s.advOpen ? "open" : ""}><summary>Audio &amp; sound parameters</summary>

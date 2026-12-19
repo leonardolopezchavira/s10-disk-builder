@@ -18,7 +18,7 @@
    - **convert to disks** (one sound, or *Convert all* to a zip) — every parameter copied exactly from the sysex, each disk self-verified;
    - **export `.syx`** (also from disks, in the L-series layout) and **WAV** (one per voice).
 
-11. **Interface:** Michroma font (embedded, works offline), colours from an 80s synthwave palette (zones A–D pink / teal / salmon / steel blue, teal buttons), and a **dark / light mode** button in the header; the choice is remembered.
+11. **Interface:** Michroma font (embedded, works offline), colours from an 80s synthwave palette (zones A–D pink / teal / salmon / steel blue, teal buttons), a **dark / light mode** button in the header (the choice is remembered), and an adaptive layout: cards reflow to the window width and long values wrap instead of overlapping.
 
 ## Verification done
 - The JS writer reproduces the hardware-verified W3 disks **byte-for-byte** (all four disks).
