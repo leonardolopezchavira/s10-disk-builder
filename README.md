@@ -6,7 +6,7 @@ The disk format was reverse-engineered from disks saved by a real S-10, and ever
 
 ## Using the app
 
-Open **`app/index.html`** in Chrome (double-click it; it works offline). Or, once GitHub Pages is enabled for this repository, open it at `https://leonardolopezchavira.github.io/s10-disk-builder/`.
+Download **`S10_Disk_Builder.html`** from the [latest release](https://github.com/leonardolopezchavira/s10-disk-builder/releases/latest), or use **`app/index.html`** from the repository, and open it in Chrome (double-click it; it works offline). Or, once GitHub Pages is enabled for this repository, open it at `https://leonardolopezchavira.github.io/s10-disk-builder/`.
 
 1. Set the name (9 characters) and sample rate (30 kHz ≈ 1.09 s, or 15 kHz ≈ 2.18 s per bank).
 2. Drop in 1–4 WAVs. The root note is detected automatically (WAV metadata, pitch detection, filename); loops are found automatically, with alternatives to audition.

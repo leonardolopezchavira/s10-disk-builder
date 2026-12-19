@@ -1,4 +1,4 @@
-# S-10 Disk Builder (app) — v0.4
+# S-10 Disk Builder (app) — v0.5
 
 `app/index.html` is a single offline HTML file for Chrome. No install, no server, no MIDI: it produces `.qd` disk images to copy onto the Gotek's USB stick.
 
@@ -18,6 +18,8 @@
    - **convert to disks** (one sound, or *Convert all* to a zip) — every parameter copied exactly from the sysex, each disk self-verified;
    - **export `.syx`** (also from disks, in the L-series layout) and **WAV** (one per voice).
 
+11. **Interface:** Michroma font (embedded, works offline), colours from an 80s synthwave palette (zones A–D pink / teal / salmon / steel blue, teal buttons), and a **dark / light mode** button in the header; the choice is remembered.
+
 ## Verification done
 - The JS writer reproduces the hardware-verified W3 disks **byte-for-byte** (all four disks).
 - JS-built single and split disks validate with the Python reader; only the intended header fields differ from W3.
@@ -33,7 +35,7 @@
 - Long-sample AB / ABCD sets, one-shot and looped (W4b, W5b, W7)
 - 15 kHz, from a real-world long sample: "PAINVRS", 4-disk ABCD, 8.7 s (2026-12-18)
 
-## Known limits (v0.4)
+## Known limits (v0.5)
 - The keyboard preview doesn't simulate the envelope, vibrato or tuning; it plays the raw sample with its loop
 - Loop points can't yet be dragged on the waveform (builder: candidates + nudge buttons; library: kept from the file)
 - Loop length is limited to 65,535 samples (the S-10 itself allows longer; its extra bit isn't mapped yet)
