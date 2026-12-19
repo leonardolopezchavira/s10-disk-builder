@@ -58,6 +58,13 @@ table.insp th{color:var(--dim);font-weight:600}
 .small{font-size:12px}
 .sp{flex:1}
 #log{max-height:120px;overflow:auto;color:var(--dim)}
+.pgrid{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+.pgroup{min-width:230px;flex:1}
+.pgt{color:var(--accent2);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;margin:6px 0 4px;font-weight:600}
+.prow{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin:2px 0}
+.prow input[type=range]{width:100%;accent-color:var(--accent2)}
+details.adv{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+details.adv summary{cursor:pointer;color:var(--dim);font-size:12px}
 </style>
 </head>
 <body>
@@ -270,8 +277,10 @@ function buildDisk(p) {
   const put = (o, v) => { h[o] = (v >> 8) & 0xFF; h[o + 1] = v & 0xFF; };
   const base = ((h[8] << 8) | h[9]) & 0x8000;
   if (p.tpl === "single") h[4] = 0x00;
-  // loop type, bits 6-7: 0x40 = AUTO, 0x80 = MANUAL. Always MANUAL: AUTO makes the S-10 overwrite the last
-  // 4 samples of bank A on load (click at ~1.09 s in AB/ABCD sounds; hardware tests W6 vs W7, 2026-12-18).
+  // loop type, bits 6-7: 0x40 = MANUAL, 0x80 = AUTO (S-10 MIDI implementation). Always AUTO, with the auto-loop
+  // points (ALP/AEN) set to our loop: with MANUAL the S-10 overwrites the last 4 samples of bank A when it loads
+  // the disk (click at ~1.09 s in AB/ABCD sounds; hardware tests W6 vs W7, 2026-12-18).
+  if (p.ph) copyParams(h, p.ph);   // tuning, switches, scan, envelope, dynamics set in the app
   h[5] = (h[5] & 0x3E) | (p.loop ? 0x80 : 0) | (p.rate15 ? 1 : 0);
   h[6] = p.root & 0x7F;
   if (p.long) {                     // AB / ABCD: global word address = pair bit (0x12/0x13) + 16-bit value
@@ -449,6 +458,93 @@ function findLoops(y, rate, period, maxEnd = MAX_END) {
 }
 
 /* =====================================================================
+   SOUND PARAMETERS + AUDIO TOOLS (after Espen Kraft's S-10 editor)
+   Disk header map, from the S-10 MIDI implementation via the dump block:
+   0x05 low nibble: b0 15 kHz, b1 vibrato, b2 key follow, b3 pitch bend; high nibble: b4-5 scan, b6-7 loop type
+   0x14 bank tune, 0x15 loop tune (signed), 0x16 vel sens, 0x17-0x1A rate 1-4, 0x1B-0x1D level 1-3,
+   0x21 dyn sense, 0x22 auto-bend rate, 0x23 auto-bend depth   (0-127 shown; stored as 0-255)
+   ===================================================================== */
+const SCAN = ["FWD", "ALT", "BWD"];
+const PARAMS = [
+  { g: "Tuning", id: "btune", label: "Bank tune", off: 0x14, kind: "tune" },
+  { g: "Tuning", id: "ltune", label: "Loop tune", off: 0x15, kind: "tune" },
+  { g: "Tuning", id: "scan", label: "Scan mode", kind: "scan" },
+  { g: "Tuning", id: "kf", label: "Key follow", kind: "bit", bit: 2 },
+  { g: "Tuning", id: "pb", label: "Pitch bend", kind: "bit", bit: 3 },
+  { g: "Tuning", id: "vib", label: "Vibrato", kind: "bit", bit: 1 },
+  { g: "Envelope", id: "evs", label: "Vel sens", off: 0x16 },
+  { g: "Envelope", id: "r1", label: "Rate 1", off: 0x17 }, { g: "Envelope", id: "l1", label: "Level 1", off: 0x1B },
+  { g: "Envelope", id: "r2", label: "Rate 2", off: 0x18 }, { g: "Envelope", id: "l2", label: "Level 2", off: 0x1C },
+  { g: "Envelope", id: "r3", label: "Rate 3", off: 0x19 }, { g: "Envelope", id: "l3", label: "Level 3", off: 0x1D },
+  { g: "Envelope", id: "r4", label: "Rate 4", off: 0x1A },
+  { g: "Dynamics", id: "dyn", label: "Dyn sense", off: 0x21 },
+  { g: "Dynamics", id: "abr", label: "A-bend rate", off: 0x22 },
+  { g: "Dynamics", id: "abd", label: "A-bend depth", off: 0x23 },
+];
+const PARAM_BYTES = PARAMS.filter(p => p.off).map(p => p.off);
+function pGet(h, p) {
+  if (p.kind === "tune") { const v = h[p.off]; return v > 127 ? v - 256 : v; }
+  if (p.kind === "scan") return (h[5] >> 4) & 3;
+  if (p.kind === "bit") return (h[5] >> p.bit) & 1;
+  return h[p.off] >> 1;
+}
+function pSet(h, p, v) {
+  if (p.kind === "tune") h[p.off] = Math.max(-50, Math.min(50, v)) & 0xFF;
+  else if (p.kind === "scan") h[5] = (h[5] & ~0x30) | ((v & 3) << 4);
+  else if (p.kind === "bit") h[5] = (h[5] & ~(1 << p.bit)) | ((v & 1) << p.bit);
+  else h[p.off] = Math.round(Math.max(0, Math.min(127, v)) * 255 / 127);
+}
+function copyParams(dst, src) { for (const o of PARAM_BYTES) dst[o] = src[o]; dst[5] = (dst[5] & ~0x3E) | (src[5] & 0x3E); }
+const fmtP = (p, v) => p.kind === "tune" && v > 0 ? "+" + v : String(v);
+function paramPanel(hdrs, onChange) {
+  const d = document.createElement("div"); d.className = "pgrid";
+  d.innerHTML = [...new Set(PARAMS.map(p => p.g))].map(g => `<div class="pgroup"><div class="pgt">${g}</div>${PARAMS.filter(p => p.g === g).map(p => {
+    const v = pGet(hdrs[0], p);
+    if (p.kind === "scan") return `<label class="prow"><span>${p.label}</span><select data-p="${p.id}">${SCAN.map((s, k) => `<option value="${k}" ${k === v ? "selected" : ""}>${s}</option>`).join("")}</select><span></span></label>`;
+    if (p.kind === "bit") return `<label class="prow"><span>${p.label}</span><span><input type="checkbox" data-p="${p.id}" ${v ? "checked" : ""}></span><span></span></label>`;
+    const [mn, mx] = p.kind === "tune" ? [-50, 50] : [0, 127];
+    return `<label class="prow"><span>${p.label}</span><input type="range" min="${mn}" max="${mx}" value="${v}" data-p="${p.id}"><span class="mono pv">${fmtP(p, v)}</span></label>`;
+  }).join("")}</div>`).join("");
+  d.querySelectorAll("[data-p]").forEach(el => { const p = PARAMS.find(x => x.id === el.dataset.p);
+    const upd = () => { const v = el.type === "checkbox" ? (el.checked ? 1 : 0) : +el.value; hdrs.forEach(h => pSet(h, p, v));
+      const pv = el.closest(".prow").querySelector(".pv"); if (pv) pv.textContent = fmtP(p, v); };
+    el.oninput = upd; el.onchange = () => { upd(); onChange && onChange(); }; });
+  return d;
+}
+/* audio operations on a range of a Float32Array (builder) or Int16Array (library, 12-bit) */
+function audioOp(arr, a, b, op, gainDb) {
+  const isInt = arr instanceof Int16Array, n = b - a; if (n <= 0) return;
+  const set = (i, v) => { arr[i] = isInt ? Math.max(-2048, Math.min(2047, Math.round(v))) : v; };
+  if (op === "reverse") { for (let i = 0; i < n >> 1; i++) { const t = arr[a + i]; arr[a + i] = arr[b - 1 - i]; arr[b - 1 - i] = t; } }
+  else if (op === "normalize") { let pk = 0; for (let i = a; i < b; i++) pk = Math.max(pk, Math.abs(arr[i])); if (pk > 0) { const g = (isInt ? 2047 : 0.98) / pk; for (let i = a; i < b; i++) set(i, arr[i] * g); } }
+  else if (op === "fadein") { for (let i = 0; i < n; i++) set(a + i, arr[a + i] * (i / n)); }
+  else if (op === "fadeout") { for (let i = 0; i < n; i++) set(a + i, arr[a + i] * (1 - (i + 1) / n)); }
+  else if (op === "silence") { for (let i = a; i < b; i++) arr[i] = 0; }
+  else if (op === "gain") { const g = 10 ** (gainDb / 20); for (let i = a; i < b; i++) set(i, arr[i] * g); }
+}
+function audioPanelHTML(selTxt) {
+  return `<div class="row small" style="gap:6px;margin:6px 0">
+    <button data-op="reverse">Reverse</button><button data-op="normalize">Normalize</button><button data-op="fadein">Fade in</button><button data-op="fadeout">Fade out</button><button data-op="silence">Silence</button>
+    <span>Gain <input type="range" class="gdb" min="-24" max="12" step="0.5" value="0" style="width:90px;vertical-align:middle"> <span class="mono gdv">0 dB</span></span>
+    <button data-op="gain">Apply gain</button><button data-op="trim">Trim to selection</button>
+    <span class="note">${selTxt}</span></div>`;
+}
+function wireAudioPanel(root, apply) {
+  const g = root.querySelector(".gdb"), gv = root.querySelector(".gdv");
+  g.oninput = () => gv.textContent = (+g.value > 0 ? "+" : "") + g.value + " dB";
+  root.querySelectorAll("[data-op]").forEach(b => b.onclick = () => apply(b.dataset.op, +g.value));
+}
+/* drag on a waveform canvas to select; a plain click calls onClick */
+function wireSelect(cv, lenFn, getSel, setSel, onClick) {
+  let x0 = null;
+  const toS = e => { const r = cv.getBoundingClientRect(); return Math.max(0, Math.min(lenFn(), Math.round((e.clientX - r.left) / r.width * lenFn()))); };
+  cv.onpointerdown = e => { x0 = e.clientX; cv._s0 = toS(e); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (x0 == null || Math.abs(e.clientX - x0) < 4) return; const s1 = toS(e); setSel([Math.min(cv._s0, s1), Math.max(cv._s0, s1)], true); };
+  cv.onpointerup = e => { if (x0 == null) return; const moved = Math.abs(e.clientX - x0) >= 4; x0 = null;
+    if (moved) { const s1 = toS(e); setSel([Math.min(cv._s0, s1), Math.max(cv._s0, s1)], false); } else if (getSel()) setSel(null, false); else onClick(); };
+}
+
+/* =====================================================================
    SLOTS & PIPELINE
    ===================================================================== */
 const ZONE_COL = ["--zA", "--zB", "--zC", "--zD"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
@@ -513,7 +609,7 @@ function finalize(slot) {          // apply loop/crossfade/tail, quantize -> q
 async function loadIntoSlot(i, file) {
   try {
     const src = await decodeAny(file);
-    const slot = { file, src };
+    const slot = { file, src, ph: new Uint8Array(TEMPLATES.single.disk.hdr) };
     slot.f0 = detectPitch(src.data, src.rate);
     const fromName = noteFromFilename(file.name);
     const fromPitch = slot.f0 ? Math.round(69 + 12 * Math.log2(slot.f0 / 440)) : null;
@@ -567,7 +663,12 @@ function renderSlots() {
         <span>Points</span><span class="mono">${s.loopOn ? `start ${s.S} · end ${s.out.E} · len ${s.out.E - s.S}` : `one-shot · end ${s.out.E}`}
           ${s.loopOn ? `<br><button class="nSm">◀</button> start <button class="nSp">▶</button> &nbsp; <button class="nEm">◀</button> end <button class="nEp">▶</button>` : ""}</span>
         <span></span><span><button class="play">▶ Play root</button> <button class="del">Remove</button></span>
-      </div>`;
+      </div>
+      <details class="adv" ${s.advOpen ? "open" : ""}><summary>Audio &amp; sound parameters</summary>
+        ${audioPanelHTML(s.sel ? `selection ${((s.sel[1] - s.sel[0]) / s.R * 1000).toFixed(0)} ms` : "drag on the waveform to select · ops apply to the whole sound otherwise")}
+        <div class="pbox"></div>
+        <div class="hint">Audio edits reset if you change the sample rate, trim or normalize settings above.</div>
+      </details>`;
     el.querySelector(".root").onchange = e => { s.root = +e.target.value; s.rootSrc = "set by you"; autoSplits(); renderSlots(); drawKbd(); clearDisks(); };
     el.querySelector(".loopOn").onchange = e => { s.loopOn = e.target.checked; finalize(s); renderSlots(); clearDisks(); };
     const cs = el.querySelector(".cand"); if (cs && s.cands.length) cs.onchange = e => { s.ci = +e.target.value; s.S = s.cands[s.ci].S; s.E = s.cands[s.ci].E; finalize(s); renderSlots(); clearDisks(); playNote(s.root, i, 1.2); };
@@ -578,7 +679,17 @@ function renderSlots() {
     [["S", -1, "nSm"], ["S", 1, "nSp"], ["E", -1, "nEm"], ["E", 1, "nEp"]].forEach(([w, d, c]) => { const b = el.querySelector("." + c); if (b) b.onclick = () => nudge(w, d); });
     el.querySelector(".play").onclick = () => playNote(s.root, i, 1.6);
     el.querySelector(".del").onclick = () => { slots[i] = null; autoSplits(); renderSlots(); drawKbd(); clearDisks(); };
-    el.querySelector("canvas").onclick = () => playNote(s.root, i, 1.6);
+    const cvs = el.querySelector("canvas");
+    wireSelect(cvs, () => Math.max(s.out.E + 10, 100), () => s.sel, (sel, live) => { s.sel = sel && sel[1] - sel[0] > 8 ? sel : null; if (live) drawSlot(i, cvs); else renderSlots(); }, () => playNote(s.root, i, 1.6));
+    const adv = el.querySelector("details.adv"); adv.ontoggle = () => { s.advOpen = adv.open; };
+    el.querySelector(".pbox").appendChild(paramPanel([s.ph], () => clearDisks()));
+    wireAudioPanel(adv, (op, db) => {
+      const y = s.y, [a, b] = s.sel ? [Math.min(s.sel[0], y.length), Math.min(s.sel[1], y.length)] : [0, y.length];
+      if (op === "trim") { if (!s.sel) return; s.y = y.slice(a, b); s.sel = null;
+        const p = s.f0 ? s.R / s.f0 : null; s.cands = findLoops(s.y, s.R, p, s.ME); s.ci = 0;
+        if (s.cands.length) { s.S = s.cands[0].S; s.E = s.cands[0].E; } else { s.loopOn = false; s.S = 0; s.E = s.y.length - 1; } }
+      else audioOp(y, a, b, op, db);
+      finalize(s); renderSlots(); clearDisks(); });
     wrap.appendChild(el);
     drawSlot(i, el.querySelector("canvas"));
   });
@@ -590,6 +701,7 @@ function drawSlot(i, cv) {
   g.clearRect(0, 0, W, H);
   const col = ZONE_COL[Math.max(0, bankOrder().indexOf(i))] || ZONE_COL[0];
   if (s.loopOn) { g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(s.S / n * W, 0, (s.out.E - s.S) / n * W, H); }
+  if (s.sel) { g.fillStyle = "rgba(63,182,168,0.25)"; g.fillRect(s.sel[0] / n * W, 0, (s.sel[1] - s.sel[0]) / n * W, H); }
   g.strokeStyle = col; g.beginPath();
   for (let x = 0; x < W; x++) { const a = Math.floor(x / W * n), b = Math.floor((x + 1) / W * n); let mn = 0, mx = 0;
     for (let k = a; k < b; k++) { mn = Math.min(mn, q[k]); mx = Math.max(mx, q[k]); }
@@ -761,7 +873,7 @@ function buildAll() {
   const idx = $("indexed").checked, i0 = Math.max(0, +$("idxStart").value || 0);
   jobs.forEach((j, k) => {
     const q = j.q || j.s.out.q;
-    const img = buildDisk({ tpl: j.tpl, name, q, root: j.s.root, loop: j.s.loopOn, S: j.s.S, E: j.s.out.E, rate15, splits: j.splits, long: j.long });
+    const img = buildDisk({ tpl: j.tpl, name, q, root: j.s.root, loop: j.s.loopOn, S: j.s.S, E: j.s.out.E, rate15, splits: j.splits, long: j.long, ph: j.s.ph });
     const chk = readDisk(img);
     const sameAudio = chk.samples.every((v, i) => v === q[i]) && (!j.long || (chk.ENDg === j.s.out.E && chk.STg === 0));
     const ok = chk.ok && sameAudio && chk.name.trim() === name.trim() && chk.root === j.s.root;
@@ -862,7 +974,7 @@ function soundFromDisks(list) {        // list of readDisk() results of one set
   return { structure: st, banks, disks, samples, missing: banks.filter(b => !disks[b]) };
 }
 const fileBase = name => name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 _\-#&()]/g, "_").trim().slice(0, 48) || "S10";
-function snapshot(snd) { snd.orig = Object.fromEntries(Object.entries(snd.disks).map(([b, d]) => [b, { hdr: new Uint8Array(d.hdr), name: d.name }])); }
+function snapshot(snd) { snd.orig = Object.fromEntries(Object.entries(snd.disks).map(([b, d]) => [b, { hdr: new Uint8Array(d.hdr), name: d.name, smp: new Int16Array(snd.samples[b]) }])); snd.audioEdited = false; }
 async function openLibrary(files) {
   const qdSets = {}; let n = 0, bad = [];
   for (const f of files) {
@@ -899,7 +1011,7 @@ function libVoiceParams(snd, v) {
   const h = vHdr(snd, v), w16 = o => (h[o] << 8) | h[o + 1], base = v.banks[0] * NSAMP;
   const ST = (h[0x12] & 0x80 ? 0x10000 : 0) + w16(8) - base, END = (h[0x12] & 0x02 ? 0x10000 : 0) + w16(12) - base;
   const AEN = (h[0x13] & 0x20 ? 0x10000 : 0) + w16(0x10) - base, lt = h[5] >> 6, len = v.banks.length * NSAMP;
-  let loop = lt === 2 ? [END - w16(10), END] : lt === 1 ? [AEN - w16(0x0E), AEN] : null;
+  let loop = lt === 1 ? [END - w16(10), END] : lt === 2 ? [AEN - w16(0x0E), AEN] : null;   // 1 = MANUAL (LP/END), 2 = AUTO (ALP/AEN)
   if (loop && !(loop[0] >= 0 && loop[1] > loop[0] && loop[1] <= len)) loop = null;
   return { R: h[5] & 1 ? 15000 : 30000, root: h[6], ST: Math.max(0, Math.min(ST, len - 1)), END: Math.max(1, Math.min(END, len)), loop, lt };
 }
@@ -932,13 +1044,14 @@ function libSetName(snd, name) { name = name.replace(/[^\x20-\x7E]/g, " ").slice
 function libSetRoot(snd, vi, n) { for (const b of libVoices(snd)[vi].banks) if (snd.disks[b]) snd.disks[b].hdr[6] = n; snd._buf = null; }
 function libSetLoopType(snd, vi, lt) {
   for (const b of libVoices(snd)[vi].banks) { const h = snd.disks[b]?.hdr; if (!h) continue; const old = h[5] >> 6;
-    if (lt === 2 && old === 1) { h[0x0A] = h[0x0E]; h[0x0B] = h[0x0F]; h[0x0C] = h[0x10]; h[0x0D] = h[0x11]; h[0x12] = (h[0x12] & 0xF0) | (h[0x13] & 0x20 ? 2 : 1); }   // keep the loop it was using
-    if (lt === 1 && old === 2) { h[0x0E] = h[0x0A]; h[0x0F] = h[0x0B]; h[0x10] = h[0x0C]; h[0x11] = h[0x0D]; h[0x13] = (h[0x13] & 0x0F) | (h[0x12] & 2 ? 0x20 : 0x10); }
+    // keep the loop it was using: manual -> auto copies LP/END into ALP/AEN, auto -> manual the other way
+    if (lt === 2 && old === 1) { h[0x0E] = h[0x0A]; h[0x0F] = h[0x0B]; h[0x10] = h[0x0C]; h[0x11] = h[0x0D]; h[0x13] = (h[0x13] & 0x0F) | (h[0x12] & 2 ? 0x20 : 0x10); }
+    if (lt === 1 && old === 2) { h[0x0A] = h[0x0E]; h[0x0B] = h[0x0F]; h[0x0C] = h[0x10]; h[0x0D] = h[0x11]; h[0x12] = (h[0x12] & 0xF0) | (h[0x13] & 0x20 ? 2 : 1); }
     h[5] = (h[5] & 0x3F) | (lt << 6); }
 }
 function libSetSplit(snd, k, n) { for (const b in snd.disks) snd.disks[b].hdr[0x1E + k] = n; }
-function libRevert(snd) { for (const b in snd.orig) snd.disks[b] = { hdr: new Uint8Array(snd.orig[b].hdr), name: snd.orig[b].name }; snd._buf = null; }
-const libEdited = snd => Object.keys(snd.disks).some(b => snd.disks[b].name !== snd.orig[b].name || snd.disks[b].hdr.some((x, i) => x !== snd.orig[b].hdr[i]));
+function libRevert(snd) { for (const b in snd.orig) { snd.disks[b] = { hdr: new Uint8Array(snd.orig[b].hdr), name: snd.orig[b].name }; snd.samples[b] = new Int16Array(snd.orig[b].smp); } snd._buf = null; snd.audioEdited = false; snd.vsel = {}; }
+const libEdited = snd => snd.audioEdited || Object.keys(snd.disks).some(b => snd.disks[b].name !== snd.orig[b].name || snd.disks[b].hdr.some((x, i) => x !== snd.orig[b].hdr[i]));
 /* ---- output ---- */
 function libDisks(snd) {
   const out = [];
@@ -993,7 +1106,7 @@ async function libConvertAll() {
   log(`Converted ${library.length - skipped.length} sound(s) to ${files.length} disk(s)` + (skipped.length ? `; skipped: ${skipped.join(", ")}` : ""));
 }
 /* ---- UI ---- */
-const LOOPT = ["one-shot", "auto", "manual", "?"];
+const LOOPT = ["one-shot", "manual", "auto", "?"];
 function renderLibrary() {
   const w = $("libList"); w.innerHTML = "";
   $("libAll").disabled = !library.length; $("libClear").disabled = !library.length;
@@ -1034,14 +1147,57 @@ function libEditor(snd, i) {
       return `<tr><td>${v.banks.map(b => "ABCD"[b]).join("")}</td><td>${p.R / 1000} kHz</td><td><select data-root="${k}">${noteOpts(p.root)}</select></td>
         <td><select data-lt="${k}">${[0, 1, 2].map(x => `<option value="${x}" ${x === p.lt ? "selected" : ""}>${LOOPT[x]}</option>`).join("")}</select></td>
         <td class="mono">${p.ST} · ${p.loop ? p.loop[0] + "–" + p.loop[1] : "—"} · ${p.END}</td></tr>`; }).join("")}</table>
-    <div class="hint">Edits change only these fields; every other setting (envelope, level, tuning…) is kept exactly. Switching <b>auto → manual</b> keeps the loop the sound was using, and avoids the S-10's click at the end of bank A in long sounds.</div>`;
+    <div class="hint">Edits change only these fields; every other setting (envelope, level, tuning…) is kept exactly. Switching <b>manual → auto</b> keeps the loop the sound was using, and avoids the S-10's click at the end of bank A in long (AB/ABCD) sounds: with a manual loop the S-10 overwrites the last 4 samples of bank A when it loads the sound.</div>`;
   const rer = () => { snd._buf = null; renderLibrary(); };
   d.querySelector(".lnm").onchange = e => { libSetName(snd, e.target.value); rer(); };
   d.querySelectorAll("[data-root]").forEach(s => s.onchange = () => { libSetRoot(snd, +s.dataset.root, +s.value); rer(); });
   d.querySelectorAll("[data-lt]").forEach(s => s.onchange = () => { libSetLoopType(snd, +s.dataset.lt, +s.value); rer(); });
   d.querySelectorAll("[data-sp]").forEach(s => s.onchange = () => { libSetSplit(snd, +s.dataset.sp, +s.value); rer(); });
   d.querySelector(".rv").onclick = () => { libRevert(snd); rer(); };
+  snd.vsel ??= {}; snd.vopen ??= {};
+  vs.forEach((v, k) => {
+    const lbl = v.banks.map(b => "ABCD"[b]).join(""), sel = snd.vsel[k], p = libVoiceParams(snd, v);
+    const box = document.createElement("details"); box.className = "adv"; box.open = !!snd.vopen[k];
+    box.innerHTML = `<summary>Voice ${lbl}: audio &amp; sound parameters</summary>
+      <canvas width="1100" height="110" style="width:100%;height:110px;background:#101216;border-radius:5px;display:block;margin:6px 0;cursor:pointer"></canvas>
+      ${audioPanelHTML(sel ? `selection ${((sel[1] - sel[0]) / p.R * 1000).toFixed(0)} ms` : "drag on the waveform to select · ops apply to the whole voice otherwise · click to play the root")}
+      <div class="pbox"></div>`;
+    box.ontoggle = () => { snd.vopen[k] = box.open; };
+    const cv = box.querySelector("canvas"), len = v.banks.length * NSAMP;
+    const stream = () => { const s = new Int16Array(len); v.banks.forEach((b, j) => snd.samples[b] && s.set(snd.samples[b], j * NSAMP)); return s; };
+    const draw = () => drawLibVoice(cv, stream(), libVoiceParams(snd, v), snd.vsel[k]);
+    draw();
+    wireSelect(cv, () => len, () => snd.vsel[k], (s2, live) => { snd.vsel[k] = s2 && s2[1] - s2[0] > 8 ? s2 : null; if (live) draw(); else renderLibrary(); },
+      () => { const x = startLibVoice(snd, p.root); setTimeout(() => { x.gn.gain.setTargetAtTime(0, ctx().currentTime, 0.06); x.src.stop(ctx().currentTime + 0.4); }, 1500); });
+    box.querySelector(".pbox").appendChild(paramPanel(v.banks.filter(b => snd.disks[b]).map(b => snd.disks[b].hdr), () => renderLibrary()));
+    wireAudioPanel(box, (op, db) => {
+      const s = stream(), sl = snd.vsel[k], [a, b] = sl ? sl : [0, len];
+      if (op === "trim") { if (!sl) return; const part = s.slice(a, b); s.fill(0); s.set(part, 0);
+        const base = v.banks[0] * NSAMP, endG = base + Math.max(1, b - a) - 1;
+        for (const bk of v.banks) { const h = snd.disks[bk]?.hdr; if (!h) continue;
+          h[0x08] = (base >> 8) & 0xFF; h[0x09] = base & 0xFF; h[0x0C] = (endG >> 8) & 0xFF; h[0x0D] = endG & 0xFF; h[0x10] = h[0x0C]; h[0x11] = h[0x0D];
+          h[0x12] = (base >= 0x10000 ? 0x80 : 0x40) | (endG >= 0x10000 ? 2 : 1); h[0x13] = (h[0x13] & 0x0F) | (endG >= 0x10000 ? 0x20 : 0x10);
+          const lp = libVoiceParams(snd, v); if (lp.loop && lp.loop[0] < 0) h[5] &= 0x3F; }
+        snd.vsel[k] = null; }
+      else audioOp(s, a, b, op, db);
+      v.banks.forEach((bk, j) => { if (snd.samples[bk]) snd.samples[bk] = s.slice(j * NSAMP, (j + 1) * NSAMP); });
+      snd.audioEdited = true; snd._buf = null; renderLibrary(); });
+    d.appendChild(box);
+  });
   return d;
+}
+function drawLibVoice(cv, s, p, sel) {
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, n = s.length; g.clearRect(0, 0, W, H);
+  if (p.loop) { g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(p.loop[0] / n * W, 0, (p.loop[1] - p.loop[0]) / n * W, H); }
+  if (sel) { g.fillStyle = "rgba(63,182,168,0.25)"; g.fillRect(sel[0] / n * W, 0, (sel[1] - sel[0]) / n * W, H); }
+  g.strokeStyle = ZONE_COL[1]; g.beginPath();
+  for (let x = 0; x < W; x++) { const a = Math.floor(x / W * n), b = Math.floor((x + 1) / W * n); let mn = 0, mx = 0;
+    for (let k = a; k < b; k++) { if (s[k] < mn) mn = s[k]; if (s[k] > mx) mx = s[k]; }
+    g.moveTo(x + .5, H / 2 - mx / 2048 * H / 2); g.lineTo(x + .5, H / 2 - mn / 2048 * H / 2 + 1); }
+  g.stroke();
+  g.strokeStyle = "#fff"; g.setLineDash([4, 3]);
+  for (const x of [p.ST, p.END, ...(p.loop ? [p.loop[0]] : [])]) { g.beginPath(); g.moveTo(x / n * W, 0); g.lineTo(x / n * W, H); g.stroke(); }
+  g.setLineDash([]);
 }
 
 /* =====================================================================

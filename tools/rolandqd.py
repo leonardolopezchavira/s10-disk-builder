@@ -141,7 +141,7 @@ def _info(path):
         d = read_disk(path)
     except Exception as e:
         print(f"{path}: {e}"); return
-    loop = ["one-shot", "auto loop", "manual loop", "mode 3"][d['loop_mode']]
+    loop = ["one-shot", "manual loop", "auto loop", "mode 3"][d['loop_mode']]
     print(f"{path}: CRC {'ok' if all(d['crc_ok']) else 'BAD ' + str(d['crc_ok'])} | \"{d['name']}\" | bank {'ABCD'[d['bank']] if d['bank'] < 4 else d['bank']} | "
           f"{STRUCTURES.get(d['structure'], d['structure'])} | {d['rate'] // 1000} kHz | root {note_name(d['root'])} | {loop} | "
           f"ST {d['ST_global']} LP {d['LP']} END {d['END_global']} | splits {'/'.join(map(note_name, d['splits']))}")

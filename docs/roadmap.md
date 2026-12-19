@@ -19,7 +19,7 @@ A single offline HTML app for Chrome; see [disk-builder.md](disk-builder.md).
 | 1.7 | Self-verification + inspector | done |
 | 1.8 | AB / ABCD long-sample structures | done; confirmed on hardware (W4/W5 one-shot, W7 looped) |
 | 1.9 | 2-disk A/B split for two samples | done; confirmed on hardware (W9) |
-| 1.10 | Bank tune, envelope, level editing | needs parameter mapping |
+| 1.10 | Tuning, switches, scan, envelope, dynamics editing; audio tools (reverse, normalize, fades, silence, gain, trim) | done (mapping from the S-10 MIDI implementation); hardware test pending |
 
 ## Phase 2: sysex libraries (in progress)
 | # | Feature | Status |

@@ -41,7 +41,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 | Offset | Meaning | Values seen | Confidence |
 |---|---|---|---|
 | `0x04` | high nibble = **bank / disk index** (0=A … 3=D); low nibble = **structure** | `0–3` single A–D; `4` AB; `6` ABCD; `7` A/B split; `A` A/B/C/D split. Likely also 5 CD, 8 C/D, 9 AB/CD | Confirmed for 0, 1, 4, 6, 7, A; 5/8/9 inferred |
-| `0x05` | Flags: **bit 0 = 15 kHz**; **bits 6–7 = loop type**: `00` one-shot, `01` (`4E`) **AUTO**, `10` (`8E`) **MANUAL** | `0E`, `4E`, `8E` | Confirmed (W2/W3 Auto; W7 long and W8 single-bank Manual). With AUTO the S-10 overwrites the last 4 samples of bank A on load, which clicks in AB/ABCD sounds; the writer always uses MANUAL |
+| `0x05` | Flags: **bit 0 = 15 kHz**, bit 1 vibrato, bit 2 key follow, bit 3 pitch bend; **bits 4–5 scan** (FWD/ALT/BWD); **bits 6–7 loop type**: `00` one-shot, `01` (`4E`) **MANUAL** (uses LP/END), `10` (`8E`) **AUTO** (uses ALP/AEN) | `0E`, `4E`, `8E` | Confirmed (names per the S-10 MIDI implementation; earlier drafts had MANUAL/AUTO swapped). With MANUAL the S-10 overwrites the last 4 samples of bank A when it loads the disk, which clicks in AB/ABCD sounds (W6); the writer uses AUTO with ALP/AEN = its loop (W7, W8) |
 | `0x06` | **Recording key** (MIDI note; `3C` = C4) | `24`, `30`, `3C`, `48` (W3) | Confirmed |
 | `0x08–0x09` | **ST**, start point (word address) | `0000`; `8000` for banks B and D | Confirmed |
 | `0x0A–0x0B` | **LP**, loop length (samples) | | Confirmed (W2, W3) |
@@ -50,7 +50,13 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 | `0x10–0x11` | **AEN**, auto-loop end | set = END by the writer | Medium |
 | `0x12` | **Address half flags**: high nibble = ST half (`4` = lower A/B, `8` = upper C/D); low nibble = END half (`1` = lower, `2` = upper) | `41` A/B banks; `82` C/D banks; `42` full ABCD (ST lower, END upper) | Confirmed (W5b plays all 4 banks) |
 | `0x13` | High nibble = AEN half (`1` = lower, `2` = upper) | `10`, `20` | High |
-| `0x1A` | `FF` on S-10-recorded samples only | `9B` / `FF` | Unknown, not needed |
+| `0x14` / `0x15` | Bank tune / Loop tune (signed, ±50) | | From the S-10 MIDI implementation |
+| `0x16` | Envelope velocity sensitivity | | " |
+| `0x17–0x1A` | Envelope rate 1–4 | `0x1A` = rate 4 (`9B` / `FF`) | " |
+| `0x1B–0x1D` | Envelope level 1–3 | | " |
+| `0x21–0x23` | Dynamics sense, auto-bend rate, auto-bend depth | | " |
+
+Envelope and dynamics values are 0–127 on the S-10 panel and stored as 0–255 (×2). Mapping source: Espen Kraft's S-10 editor reads these from the dump block, which is this header in nibble pairs.
 | `0x1E–0x20` | **Three split points** (highest key of each lower section, MIDI note) | default `2F 3B 47` = B2/B3/B4; M2Retest `28 36 44` = E2/F#3/G#4; W3 `2A 36 42` | Confirmed |
 
 - **Split points:** the S-10 stores the user's split points on disk A only (disks B–D keep the defaults). The writer puts them on every disk of the set, which works (W3).
@@ -71,7 +77,6 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 - Verified: round-trip identical; new data is clean MFM; CRCs valid; W1–W3 load and play correctly
 
 ## 7. Open items
-1. Meaning of `0x1A`
 2. Envelope, level, tune and other per-bank parameters
 
 ## Appendix: S-10 sysex
