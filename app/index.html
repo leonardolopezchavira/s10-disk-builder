@@ -81,7 +81,7 @@ table.insp th{color:var(--dim);font-weight:600}
     <div><label>Crossfade at loop (ms)</label><br><input type="number" id="xfade" value="0" min="0" max="200" step="1"></div>
     <div class="sp"></div>
     <div><label>&nbsp;</label><br><button id="addFiles" class="primary">Add samples…</button>
-      <input type="file" id="fileIn" accept=".wav,.wave,.aif,.aiff,audio/*" multiple hidden></div>
+      <input type="file" id="fileIn" accept=".wav,.wave,.aif,.aiff,.aifc,audio/*" multiple hidden></div>
   </div>
   <div class="hint" id="modeHint"></div>
 </section>
@@ -312,9 +312,53 @@ function parseWav(buf) {
     x[i] = s / fmt.ch; }
   return { rate: fmt.rate, data: x, smpl };
 }
+/* AIFF / AIFF-C parser: COMM + SSND, big-endian PCM 8/16/24/32, AIFC NONE/twos/sowt/fl32/fl64,
+   root note from INST (baseNote) and the sustain loop from INST + MARK. */
+function parseAiff(buf) {
+  const dv = new DataView(buf), L = buf.byteLength;
+  const tag = o => String.fromCharCode(dv.getUint8(o), dv.getUint8(o+1), dv.getUint8(o+2), dv.getUint8(o+3));
+  if (L < 12 || tag(0) !== "FORM" || (tag(8) !== "AIFF" && tag(8) !== "AIFC")) return null;
+  const aifc = tag(8) === "AIFC";
+  let o = 12, comm = null, ssnd = null, inst = null; const marks = {};
+  while (o + 8 <= L) {
+    const id = tag(o), sz = dv.getUint32(o + 4, false), b = o + 8;
+    if (id === "COMM") {
+      const exp = dv.getUint16(b + 8, false), hi = dv.getUint32(b + 10, false), lo = dv.getUint32(b + 14, false);
+      const rate = (hi * 4294967296 + lo) * Math.pow(2, (exp & 0x7FFF) - 16383 - 63);
+      comm = { ch: dv.getInt16(b, false), frames: dv.getUint32(b + 2, false), bits: dv.getInt16(b + 6, false), rate: Math.round(rate),
+               comp: aifc && sz >= 22 ? tag(b + 18) : "NONE" };
+    } else if (id === "SSND") { const off = dv.getUint32(b, false); ssnd = { b: b + 8 + off, sz: Math.min(sz - 8 - off, L - (b + 8 + off)) }; }
+    else if (id === "INST" && sz >= 20) { inst = { base: dv.getInt8(b), mode: dv.getInt16(b + 8, false), begin: dv.getInt16(b + 10, false), end: dv.getInt16(b + 12, false) }; }
+    else if (id === "MARK") { const n = dv.getUint16(b, false); let p = b + 2;
+      for (let i = 0; i < n && p + 7 <= L; i++) { const mid = dv.getInt16(p, false), pos = dv.getUint32(p + 2, false), nl = dv.getUint8(p + 6);
+        marks[mid] = pos; p += 7 + nl; if ((nl + 1) & 1) p++; } }
+    o = b + sz + (sz & 1);
+  }
+  if (!comm || !ssnd) return null;
+  const comp = comm.comp.toLowerCase(), le = comp === "sowt", isFloat = comp === "fl32" || comp === "fl64";
+  if (!["none", "twos", "sowt", "fl32", "fl64"].includes(comp)) throw new Error("compressed AIFF-C (" + comm.comp + ") is not supported");
+  const bps = isFloat ? (comp === "fl64" ? 8 : 4) : Math.ceil(comm.bits / 8), ch = comm.ch;
+  const frames = Math.min(comm.frames, Math.floor(ssnd.sz / (bps * ch))), x = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) { let s = 0;
+    for (let c = 0; c < ch; c++) { const p = ssnd.b + (i * ch + c) * bps; let v;
+      if (isFloat) v = bps === 4 ? dv.getFloat32(p, le) : dv.getFloat64(p, le);
+      else if (bps === 1) v = dv.getInt8(p) / 128;
+      else if (bps === 2) v = dv.getInt16(p, le) / 32768;
+      else if (bps === 3) { const b0 = dv.getUint8(p), b1 = dv.getUint8(p + 1), b2 = dv.getUint8(p + 2);
+        let t = le ? (b0 | (b1 << 8) | (b2 << 16)) : ((b0 << 16) | (b1 << 8) | b2); if (t & 0x800000) t -= 0x1000000; v = t / 8388608; }
+      else v = dv.getInt32(p, le) / 2147483648;
+      s += v; }
+    x[i] = s / ch; }
+  let smpl = null;
+  if (inst) { const loops = [];
+    if (inst.mode !== 0 && marks[inst.begin] != null && marks[inst.end] != null && marks[inst.end] > marks[inst.begin]) loops.push({ start: marks[inst.begin], end: marks[inst.end] - 1 });
+    smpl = { unity: inst.base >= 0 && inst.base < 128 ? inst.base : 0, loops }; }
+  return { rate: comm.rate, data: x, smpl };
+}
 async function decodeAny(file) {
   const buf = await file.arrayBuffer();
   const w = parseWav(buf); if (w) return w;
+  const a = parseAiff(buf); if (a) return a;
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const ab = await ctx.decodeAudioData(buf.slice(0)); const x = new Float32Array(ab.length);
   for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] += d[i] / ab.numberOfChannels; }
@@ -412,7 +456,7 @@ function updateModeUI() {
   const R = +$("rate").value, per = NSAMP / R;
   const o = $("mode").options; o[1].text = `Long sample · AB (2 disks) · ${(2 * per).toFixed(2)} s`; o[2].text = `Long sample · ABCD (4 disks) · ${(4 * per).toFixed(2)} s`;
   $("modeHint").textContent = mode() === "multi"
-    ? "Drop WAV files onto the slots below. 1 sample → one disk (Bank A). 2–4 samples → a 4-disk A/B/C/D split set (unused zones get copies). Samples are sorted low to high by root key."
+    ? "Drop WAV or AIFF files onto the slots below. 1 sample → one disk (Bank A). 2–4 samples → a 4-disk A/B/C/D split set (unused zones get copies). Samples are sorted low to high by root key."
     : `Long sample: the first loaded slot is spread across ${nBanks()} disks (${mode()}), up to ${(nBanks() * per - 5 / R).toFixed(2)} s at ${R / 1000} kHz. Other slots are ignored. Load all ${nBanks()} disks on the S-10 as one set.`;
 }
 function prepare(slot) {           // source -> float at target rate (pre-loop edits)
@@ -465,7 +509,7 @@ async function loadIntoSlot(i, file) {
     slot.f0 = detectPitch(src.data, src.rate);
     const fromName = noteFromFilename(file.name);
     const fromPitch = slot.f0 ? Math.round(69 + 12 * Math.log2(slot.f0 / 440)) : null;
-    if (src.smpl && src.smpl.unity > 0 && src.smpl.unity < 128) { slot.root = src.smpl.unity; slot.rootSrc = "WAV smpl chunk"; }
+    if (src.smpl && src.smpl.unity > 0 && src.smpl.unity < 128) { slot.root = src.smpl.unity; slot.rootSrc = "file metadata"; }
     else if (fromPitch != null && fromName != null && Math.abs(fromPitch - fromName) % 12 === 0) { slot.root = fromPitch; slot.rootSrc = "pitch + filename"; }
     else if (fromPitch != null) { slot.root = fromPitch; slot.rootSrc = "pitch detection"; }
     else if (fromName != null) { slot.root = fromName; slot.rootSrc = "filename"; }
@@ -494,7 +538,7 @@ function renderSlots() {
     el.ondragleave = () => el.classList.remove("drag");
     el.ondrop = e => { e.preventDefault(); el.classList.remove("drag"); const f = e.dataTransfer.files[0]; if (f) { slots[i] = { pending: true }; loadIntoSlot(i, f); } };
     if (!s || s.pending) {
-      el.innerHTML = `<div class="empty">${s && s.pending ? "Loading…" : "Drop a WAV here<br><span class='small'>or click to choose</span>"}</div>`;
+      el.innerHTML = `<div class="empty">${s && s.pending ? "Loading…" : "Drop a WAV or AIFF here<br><span class='small'>or click to choose</span>"}</div>`;
       if (!s) el.querySelector(".empty").onclick = () => { pickFor = i; $("fileIn").click(); };
       wrap.appendChild(el); return;
     }
