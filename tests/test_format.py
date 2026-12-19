@@ -93,6 +93,19 @@ def test_ab_split_set():
         d = q.read_disk(os.path.join(WR, f'W9_TWOSPLIT_{x}.qd'))
         assert all(d['crc_ok']) and d['structure'] == 7 and d['splits'] == [24, 52, 103] and d['loop_mode'] == 2
 
+def test_sysex_conversion_matches_s10_saves():
+    # converting the test .syx files must reproduce the S-10's own saves of them (header 0x04-0xA3 exact;
+    # audio exact except the S-10's 4-sample bank-A tail relocation on multi-bank saves)
+    import s10syx as sx
+    for syx, ref, n in [('S10_ramp_30k_bankA', 'T2', 1), ('S10_slowramp_AB', 'M3', 2), ('S10_slowramp_ABCD', 'M4', 4)]:
+        snd = sx.parse(open(os.path.join(HERE, '..', 'test-data', 'signals', syx + '.syx'), 'rb').read())
+        paths = sx.to_qd(snd, tempfile.mktemp())
+        for k, p in enumerate(paths):
+            a = q.read_disk(p); c = q.read_disk(os.path.join(P0, f'{ref}_{"ABCD"[k]}.qd' if n > 1 else f'{ref}.qd'))
+            assert a['header'][4:] == c['header'][4:] and a['name'] == c['name'], (syx, k)
+            assert np.array_equal(a['samples'][:N - 4], c['samples'][:N - 4])
+            os.remove(p)
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     for t in tests:

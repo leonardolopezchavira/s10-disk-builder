@@ -108,9 +108,9 @@ def read_disk(path):
                 # global word addresses: 0x12 bit7 = ST in upper half (C/D), bit1 = END in upper half
                 ST_global=(0x10000 if h[0x12] & 0x80 else 0) + w16(8), END_global=(0x10000 if h[0x12] & 0x02 else 0) + w16(12))
 
-def build_block2(block2_payload, name):
+def build_block2(block2_payload, name, keep_case=False):
     p = bytearray(block2_payload)                  # 0x44 bytes from A5, without CRC
-    p[5:14] = name.upper().ljust(9)[:9].encode('ascii')
+    p[5:14] = (name if keep_case else name.upper()).ljust(9)[:9].encode('latin1')
     p = bytes(p)
     return bytes([0x16] * 7) + p + crc_bytes(p)
 
