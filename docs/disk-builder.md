@@ -39,3 +39,10 @@
 - The keyboard preview doesn't simulate the envelope, vibrato or tuning; it plays the raw sample with its loop
 - Loop points can't yet be dragged on the waveform (builder: candidates + nudge buttons; library: kept from the file)
 - Loop length is limited to 65,535 samples (the S-10 itself allows longer; its extra bit isn't mapped yet)
+
+## Making a release
+Releases are built on GitHub by `.github/workflows/release.yml`:
+1. Update the version label in the app header (`app/index.html`, e.g. `v0.6`) and add notes as `docs/releases/v0.6.0.md`; commit to `main`.
+2. On GitHub: **Actions → Release → Run workflow**, type `0.6.0`. The workflow runs the format tests, checks the header shows `v0.6`, creates the tag and the release, and attaches `S10_Disk_Builder.html`.
+
+A release created by hand on GitHub also gets `S10_Disk_Builder.html` attached automatically.

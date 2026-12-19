@@ -1,0 +1,76 @@
+# Builds a GitHub release of the S-10 Disk Builder with S10_Disk_Builder.html attached.
+#
+# Two ways to use it:
+#  1. Actions tab -> "Release" -> Run workflow -> type the version (e.g. 0.6.0).
+#     Tests run, then the tag v<version> and the release are created on main,
+#     with notes from docs/releases/v<version>.md (or GitHub's auto notes if
+#     that file doesn't exist) and the app attached.
+#  2. Or create a release by hand on GitHub as before: the workflow then
+#     attaches S10_Disk_Builder.html to it automatically.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 0.6.0 (the app header must show v0.6)"
+        required: true
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Format tests
+        run: |
+          pip install --quiet numpy pytest
+          python -m pytest -q tests
+
+      - name: Work out the version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then V="${INPUT_VERSION#v}"; else V="${RELEASE_TAG#v}"; fi
+          if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must look like 0.6.0 (got '$V')"; exit 1; fi
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+          echo "short=v${V%.*}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the app header shows this version
+        env:
+          SHORT: ${{ steps.ver.outputs.short }}
+        run: |
+          if ! grep -q ">$SHORT</span></h1>" app/index.html; then
+            echo "::error::app/index.html header does not show $SHORT - update it before releasing"; exit 1; fi
+
+      - name: Package the app
+        run: cp app/index.html S10_Disk_Builder.html
+
+      - name: Create the release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          if [ -f "docs/releases/$TAG.md" ]; then NOTES=(--notes-file "docs/releases/$TAG.md"); else NOTES=(--generate-notes); fi
+          gh release create "$TAG" S10_Disk_Builder.html --target "$GITHUB_SHA" \
+            --title "S-10 Disk Builder $TAG" "${NOTES[@]}"
+
+      - name: Attach the app to the release made on GitHub
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: gh release upload "$TAG" S10_Disk_Builder.html --clobber
