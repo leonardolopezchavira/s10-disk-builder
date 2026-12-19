@@ -41,7 +41,7 @@ The manual names these parameters: Start Point (ST), End Point (END), Loop Lengt
 | Offset | Meaning | Values seen | Confidence |
 |---|---|---|---|
 | `0x04` | high nibble = **bank / disk index** (0=A … 3=D); low nibble = **structure** | `0–3` single A–D; `4` AB; `6` ABCD; `7` A/B split; `A` A/B/C/D split. Likely also 5 CD, 8 C/D, 9 AB/CD | Confirmed for 0, 1, 4, 6, A; 7 high; 5/8/9 inferred |
-| `0x05` | Flags: **bit 0 = 15 kHz**; **bits 6–7 = loop type**: `00` one-shot, `01` (`4E`) **AUTO**, `10` (`8E`) **MANUAL** | `0E`, `4E`, `8E` | Confirmed (W2/W3 Auto, W7 Manual). With AUTO the S-10 overwrites the last 4 samples of bank A on load, which clicks in AB/ABCD sounds; the writer always uses MANUAL |
+| `0x05` | Flags: **bit 0 = 15 kHz**; **bits 6–7 = loop type**: `00` one-shot, `01` (`4E`) **AUTO**, `10` (`8E`) **MANUAL** | `0E`, `4E`, `8E` | Confirmed (W2/W3 Auto; W7 long and W8 single-bank Manual). With AUTO the S-10 overwrites the last 4 samples of bank A on load, which clicks in AB/ABCD sounds; the writer always uses MANUAL |
 | `0x06` | **Recording key** (MIDI note; `3C` = C4) | `24`, `30`, `3C`, `48` (W3) | Confirmed |
 | `0x08–0x09` | **ST**, start point (word address) | `0000`; `8000` for banks B and D | Confirmed |
 | `0x0A–0x0B` | **LP**, loop length (samples) | | Confirmed (W2, W3) |
