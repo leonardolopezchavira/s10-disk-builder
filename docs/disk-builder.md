@@ -22,10 +22,10 @@
   - decaying tone: shorter loops near the end
 - UI smoke test (jsdom): 3 WAVs load, roots detected from pitch + filename, splits auto-set, 4 disks build and self-verify at 30 and 15 kHz.
 
-## Not yet tested on hardware
-- 15 kHz disks written by the app (format known from T3b)
-- Long-sample AB / ABCD disks (test disks W4–W6)
-- Disks built from real-world samples with the app's loop finder
+## Confirmed on hardware
+- Single disks, one-shot and looped; 4-disk A/B/C/D split sets (W1–W3, W8, user-built sets)
+- Long-sample AB / ABCD sets, one-shot and looped (W4b, W5b, W7)
+- 15 kHz, from a real-world long sample: "PAINVRS", 4-disk ABCD, 8.7 s (2026-12-18)
 
 ## Known limits (v0.1)
 - Fine tune (Bank Tune), envelope, level and other per-bank parameters come from the template, not editable
