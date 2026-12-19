@@ -23,7 +23,7 @@
 - UI smoke test (jsdom): 3 WAVs load, roots detected from pitch + filename, splits auto-set, 4 disks build and self-verify at 30 and 15 kHz.
 
 ## Confirmed on hardware
-- Single disks, one-shot and looped; 4-disk A/B/C/D split sets (W1–W3, W8, user-built sets)
+- Single disks, one-shot and looped; 2-disk A/B split sets (W9); 4-disk A/B/C/D split sets (W1–W3, W8, user-built sets)
 - Long-sample AB / ABCD sets, one-shot and looped (W4b, W5b, W7)
 - 15 kHz, from a real-world long sample: "PAINVRS", 4-disk ABCD, 8.7 s (2026-12-18)
 
