@@ -70,7 +70,7 @@ For more data, refer to [docs/disk-builder.md](docs/disk-builder.md).
 | `tools/s10syx.py` | Python tool that reads S-10 `.syx` and `.mid` sound files and converts them to exact `.qd` images (`info`, `toqd`) |
 | `tools/make_templates.py` | Makes the S-10 template disks that the app contains |
 | `tools/make_test_signals.py` | Makes the bit-exact test signals (WAV and sysex) |
-| `tools/make_icon.py` | Makes the icon of the Mac app (`desktop/build/icon.png`) |
+| `tools/make_icon.py` | Makes the icon of the Mac app (`desktop/build/icon.png`) from the artwork in `desktop/build/icon-source.jpg` |
 | `tests/` | Regression tests against the disks that the S-10 saved (`python tests/test_format.py`) |
 | `docs/` | [Format specification](docs/format-spec.md), [test protocol](docs/test-protocol.md), [app notes](docs/disk-builder.md), [roadmap](docs/roadmap.md), [writing style](docs/writing-style.md) |
 | `docs/releases/` | Release notes |
