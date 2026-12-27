@@ -6,13 +6,34 @@ We found the disk format from disks that a real S-10 saved. We tested each part 
 
 ## Open the app
 
-The app is live at **https://leonardolopezchavira.github.io/s10-disk-builder/**. This page always shows the latest version on the `main` branch. Use Chrome.
+There are three versions of the app. They have the same functions.
 
-To use the app offline, do one of these steps:
-- Download **`S10_Disk_Builder.html`** from the [latest release](https://github.com/leonardolopezchavira/s10-disk-builder/releases/latest).
-- Use **`app/index.html`** from this repository.
+| Version | How to get it |
+|---|---|
+| **Mac app** | Download **`S10_Disk_Builder-<version>.dmg`** from the [latest release](https://github.com/leonardolopezchavira/s10-disk-builder/releases/latest). Refer to "Install the Mac app". |
+| **Web page** | Open **https://leonardolopezchavira.github.io/s10-disk-builder/** in Chrome. This page always shows the latest version on the `main` branch. |
+| **HTML file** | Download **`S10_Disk_Builder.html`** from the [latest release](https://github.com/leonardolopezchavira/s10-disk-builder/releases/latest), or use `app/index.html` from this repository. Open the file in Chrome. |
 
-Then open the file in Chrome. The app does not need an installation or an internet connection.
+The Mac app and the HTML file operate offline.
+
+## Install the Mac app
+
+The Mac app operates on Apple silicon and Intel Macs.
+
+1. Open the `.dmg` file.
+2. Drag **S-10 Disk Builder** to the **Applications** folder.
+3. Eject the disk image.
+4. In **Applications**, open **S-10 Disk Builder**.
+
+> **Note:** The app does not have an Apple Developer signature. Thus macOS stops the app the first time that you open it. To open it:
+> 1. Click **Done** (or **OK**) in the macOS message.
+> 2. Open **System Settings → Privacy & Security**.
+> 3. Scroll down to the message about "S-10 Disk Builder". Click **Open Anyway**.
+> 4. Type your password if macOS asks for it. Then click **Open**.
+>
+> You do this one time only. On macOS 14 and earlier, you can also right-click the app and select **Open**.
+
+The Mac app saves all downloads (disks, zip files, `.syx` and WAV files) in your **Downloads** folder. To open this folder, select **Help → Show Downloads Folder**.
 
 ## Make a set of disks
 
@@ -44,10 +65,12 @@ For more data, refer to [docs/disk-builder.md](docs/disk-builder.md).
 | Path | Contents |
 |---|---|
 | `app/` | The Disk Builder web app (one self-contained HTML file) |
+| `desktop/` | The Mac app: an Electron window that shows `app/index.html` |
 | `tools/rolandqd.py` | Python reader and writer for S-10 `.qd` images, with a small command-line tool (`info`, `wav`) |
 | `tools/s10syx.py` | Python tool that reads S-10 `.syx` and `.mid` sound files and converts them to exact `.qd` images (`info`, `toqd`) |
 | `tools/make_templates.py` | Makes the S-10 template disks that the app contains |
 | `tools/make_test_signals.py` | Makes the bit-exact test signals (WAV and sysex) |
+| `tools/make_icon.py` | Makes the icon of the Mac app (`desktop/build/icon.png`) |
 | `tests/` | Regression tests against the disks that the S-10 saved (`python tests/test_format.py`) |
 | `docs/` | [Format specification](docs/format-spec.md), [test protocol](docs/test-protocol.md), [app notes](docs/disk-builder.md), [roadmap](docs/roadmap.md), [writing style](docs/writing-style.md) |
 | `docs/releases/` | Release notes |
@@ -73,6 +96,7 @@ We tested the app on a Roland S-10 with a Gotek. The Gotek has Quick Disk firmwa
 - **HxC QuickDisk Toolkit** by Jean-François Del Nero ([jfdelnero/HXCFE_QuickDisk_Toolkit](https://github.com/jfdelnero/HXCFE_QuickDisk_Toolkit), GPL v2 or later). This toolkit was the reference for the `.qd` container, the MFM encoding, the sync words and the CRC. This project has its own code. Its sample packing and parameter map correct and extend the Roland notes of the toolkit.
 - **FlashFloppy** by Keir Fraser: the Quick Disk firmware for the Gotek.
 - The loop search uses ideas from [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer), [Loopino](https://github.com/brummer10/Loopino), [LoopSeek](https://loopseek.app/), [aloop](https://github.com/brummer10/aloop), [LoopMyWav](https://github.com/ecashin/LoopMyWav) and [PyMusicLooper](https://github.com/arkrow/PyMusicLooper).
+- The Mac app uses [Electron](https://www.electronjs.org/) and [electron-builder](https://www.electron.build/) (MIT License).
 - Interface font: [Michroma](https://github.com/googlefonts/Michroma-font) by The Michroma Project Authors, SIL Open Font License 1.1 (`app/fonts/Michroma-OFL.txt`). The app contains this font.
 - We compared the S-10 sysex address map with the S-10 web editor of Espen Kraft and the S-10 Manager technical notes (sgroup.ca).
 

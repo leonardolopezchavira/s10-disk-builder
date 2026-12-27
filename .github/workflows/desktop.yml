@@ -1,0 +1,47 @@
+# Builds the macOS app (.dmg) for each change to the app on main, so it can be tested before a release.
+# The .dmg is kept for 14 days under the workflow run, in "Artifacts".
+name: Desktop app
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Build the macOS app (.dmg)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run dist
+
+      - name: Check the app
+        working-directory: desktop
+        run: |
+          ls -l dist/*.dmg
+          APP="dist/mac-universal/S-10 Disk Builder.app"
+          lipo -archs "$APP/Contents/MacOS/S-10 Disk Builder"
+          codesign -dv "$APP" 2>&1 | head -5
+          npx --yes @electron/asar list "$APP/Contents/Resources/app.asar" | grep -x "/app/index.html"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: S10_Disk_Builder-dmg
+          path: desktop/dist/*.dmg
+          retention-days: 14

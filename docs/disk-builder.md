@@ -4,6 +4,19 @@
 
 The app is also live at https://leonardolopezchavira.github.io/s10-disk-builder/.
 
+The Mac app (`desktop/`) shows the same `app/index.html` in an Electron window. It has these differences from the Chrome version:
+- It does not need Chrome or an internet connection.
+- It saves downloads in the **Downloads** folder without a dialog. If a file with the same name is there, it adds a number to the name, for example `DSKA0000 (1).QD`.
+- It opens links to web pages in your default browser.
+
+To run the Mac app from the source code:
+1. Install Node.js 22 or later.
+2. Go to the `desktop/` folder.
+3. Type `npm install`.
+4. Type `npm start`.
+
+To make the `.dmg` file on a Mac, type `npm run dist`. The file goes to `desktop/dist/`.
+
 ## Functions
 
 ### 1. Load samples
@@ -158,5 +171,8 @@ The workflow does these steps:
 2. It makes sure that the header shows `v0.6`.
 3. It makes the tag and the release.
 4. It attaches `S10_Disk_Builder.html` to the release.
+5. It builds the Mac app on a macOS computer and attaches `S10_Disk_Builder-0.6.0.dmg` to the release.
 
-If you make a release manually on GitHub, the workflow also attaches `S10_Disk_Builder.html` to it.
+If you make a release manually on GitHub, the workflow also attaches the two files to it.
+
+The workflow **Desktop app** builds the `.dmg` file each time that `app/` or `desktop/` changes on `main`. To test a `.dmg` file before a release, open the workflow run on GitHub (**Actions → Desktop app**). Download the file from **Artifacts**.

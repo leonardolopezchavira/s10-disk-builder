@@ -1,4 +1,6 @@
-# Builds a GitHub release of the S-10 Disk Builder with S10_Disk_Builder.html attached.
+# Builds a GitHub release of the S-10 Disk Builder with two downloads attached:
+#   S10_Disk_Builder.html        the web app (opens in Chrome, works offline)
+#   S10_Disk_Builder-<v>.dmg     the macOS app (Electron, universal: Apple silicon and Intel)
 #
 # Two ways to use it:
 #  1. Actions tab -> "Release" -> Run workflow -> type the version (e.g. 0.6.0).
@@ -24,6 +26,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -74,3 +78,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}
         run: gh release upload "$TAG" S10_Disk_Builder.html --clobber
+
+  mac:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Build the macOS app (.dmg)
+        working-directory: desktop
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+          npm run dist
+
+      - name: Attach the .dmg to the release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh release upload "$TAG" dist/*.dmg --clobber
