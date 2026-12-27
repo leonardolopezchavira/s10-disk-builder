@@ -56,12 +56,14 @@ jobs:
         working-directory: desktop
         run: |
           ls -l out/*.dmg
-          APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)
+          MNT=$(mktemp -d)
+          hdiutil attach out/*.dmg -nobrowse -readonly -mountpoint "$MNT" >/dev/null
+          APP=$(ls -d "$MNT"/*.app | head -1)
           echo "App: $APP"; du -sh "$APP"
-          ls "$APP/Contents/MacOS"
-          for b in "$APP"/Contents/MacOS/*; do lipo -archs "$b"; done
+          for b in "$APP"/Contents/MacOS/*; do echo "$b"; lipo -archs "$b"; done
           codesign -dv "$APP" 2>&1 | head -5 || true
           plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|LSMinimumSystemVersion|CFBundleExecutable" || true
+          hdiutil detach "$MNT" >/dev/null
 
       - name: Attach the .dmg to the release
         working-directory: desktop
