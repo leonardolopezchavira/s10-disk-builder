@@ -50,6 +50,10 @@ button:disabled{opacity:.4;cursor:default}
 .slot{min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;position:relative;min-height:150px}
 .slot.drag{border-color:var(--accent)}
 .themebtn{margin-left:auto}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:50;max-width:min(460px,calc(100vw - 32px))}
+.toast{background:var(--panel);border:1px solid var(--accent2);color:var(--text);border-radius:6px;padding:8px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35);overflow-wrap:anywhere}
+.toast.bad{border-color:var(--bad)}
+.toast button{margin-left:6px}
 .slot .tag{position:absolute;top:8px;right:10px;font-weight:700;font-size:13px;padding:1px 7px;border-radius:4px;color:#111}
 .slot .empty{color:var(--dim);text-align:center;padding:38px 8px;border:1px dashed var(--line);border-radius:6px;cursor:pointer}
 .slot .fname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 48px)}
@@ -709,10 +713,10 @@ async function loadIntoSlot(i, file) {
     else { slot.root = 60; slot.rootSrc = "default (set it)"; }
     slots[i] = slot; prepare(slot); autoSplits(); renderSlots(); drawKbd(); clearDisks();
     log(`Loaded ${file.name}: ${src.rate} Hz, ${(src.data.length / src.rate).toFixed(2)} s, root ${noteName(slot.root)} (${slot.rootSrc})`);
-  } catch (e) { alert("Could not read " + file.name + ": " + e.message); }
+  } catch (e) { say("Could not read " + file.name + ": " + e.message); }
 }
 function addFiles(files) {
-  for (const f of files) { const i = slots.indexOf(null); if (i < 0) { alert("All 4 slots are full."); break; } slots[i] = { pending: true }; loadIntoSlot(i, f); }
+  for (const f of files) { const i = slots.indexOf(null); if (i < 0) { say("All 4 slots are full."); break; } slots[i] = { pending: true }; loadIntoSlot(i, f); }
 }
 /* Bank order: loaded slots sorted by root, low → high */
 function bankOrder() {
@@ -944,7 +948,7 @@ function playDisk(d, set) {        // set: optional array of disks (AB/ABCD) pla
 let built = [];
 function clearDisks() { built = []; $("disks").innerHTML = ""; $("dlAll").disabled = true; }
 function buildAll() {
-  const ord = bankOrder(); if (!ord.length) { alert("Load at least one sample."); return; }
+  const ord = bankOrder(); if (!ord.length) { say("Load at least one sample."); return; }
   const name = sanitizeName($("name").value || "SOUND"); const rate15 = +$("rate").value === 15000;
   const jobs = [];
   if (mode() !== "multi") {
@@ -983,7 +987,29 @@ function renderDisks() {
     el.querySelector(".pl").onclick = () => b.long ? playDisk(built[0].chk, built.map(x => x.chk)) : playDisk(d);
     w.appendChild(el); });
 }
-function download(name, bytes, type = "application/octet-stream") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+// In the Mac app (Tauri), files are saved to ~/Downloads by the app; in a browser, the browser downloads them.
+const TAURI = window.__TAURI__ && window.__TAURI__.core;
+function download(name, bytes, type = "application/octet-stream") {
+  if (TAURI) {
+    new Blob([bytes]).arrayBuffer()
+      .then(buf => TAURI.invoke("save_download", new Uint8Array(buf), { headers: { "x-name": encodeURIComponent(name) } }))
+      .then(path => toast(`Saved <b>${esc(path.split("/").pop())}</b> to Downloads`, path))
+      .catch(e => toast(`Could not save ${esc(name)}: ${esc(String(e))}`, null, true));
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Short messages at the bottom of the window (used in place of alert() boxes in the Mac app).
+function toast(html, path = null, bad = false) {
+  let box = document.getElementById("toasts");
+  if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.appendChild(box); }
+  const el = document.createElement("div"); el.className = "toast" + (bad ? " bad" : ""); el.innerHTML = html;
+  if (path && TAURI) { const b = document.createElement("button"); b.textContent = "Show in Finder"; b.onclick = () => TAURI.invoke("reveal_download", { path }); el.append(" ", b); }
+  box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => el.remove(), bad ? 9000 : 6000);
+}
+const say = msg => TAURI ? toast(esc(msg), null, true) : alert(msg);
 /* minimal store-only ZIP */
 const CRC32T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC32T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
@@ -1180,7 +1206,7 @@ let libIdx = 0;
 function libDiskName(snd, b) { return $("indexed").checked ? `DSKA${String(Math.max(0, +$("idxStart").value || 0) + libIdx++).padStart(4, "0")}.QD` : `${snd.base}_${"ABCD"[b]}.qd`; }
 function libDownloadDisks(snd) {
   libIdx = 0; const ds = libDisks(snd), bad = ds.filter(d => !d.ok);
-  if (bad.length) { alert("Self-check failed for this sound; nothing downloaded."); return; }
+  if (bad.length) { say("Self-check failed for this sound; nothing downloaded."); return; }
   const files = ds.map(d => ({ name: libDiskName(snd, d.bank), data: d.img }));
   if (files.length === 1) download(files[0].name, files[0].data); else download(`${snd.base}_disks.zip`, makeZip(files), "application/zip");
   log(`"${snd.base}": ${files.length} disk(s) built and verified`);
@@ -1190,7 +1216,7 @@ async function libConvertAll() {
   for (const snd of library) { if (snd.missing.length) { skipped.push(snd.base); continue; }
     const ds = libDisks(snd); if (ds.some(d => !d.ok)) { skipped.push(snd.base + " (self-check)"); continue; }
     ds.forEach(d => files.push({ name: libDiskName(snd, d.bank), data: d.img })); }
-  if (!files.length) { alert("Nothing to convert."); return; }
+  if (!files.length) { say("Nothing to convert."); return; }
   download("S10_library_disks.zip", makeZip(files), "application/zip");
   log(`Converted ${library.length - skipped.length} sound(s) to ${files.length} disk(s)` + (skipped.length ? `; skipped: ${skipped.join(", ")}` : ""));
 }
@@ -1336,7 +1362,7 @@ function wire() {
   renderSlots(); drawKbd();
 }
 loadTemplates().then(() => { wire(); setTheme(TH.light ? "light" : "dark", false); $("themeBtn").onclick = () => setTheme(TH.light ? "dark" : "light", true); if (document.fonts) document.fonts.ready.then(() => { drawKbd(); renderSlots(); renderLibrary(); }); log("Ready. S-10 templates loaded and verified."); })
-  .catch(e => { document.body.insertAdjacentHTML("afterbegin", `<div style="background:#3a1f1f;padding:12px">Startup error: ${e.message}. Use a recent Chrome.</div>`); });
+  .catch(e => { document.body.insertAdjacentHTML("afterbegin", `<div style="background:#3a1f1f;padding:12px">Startup error: ${e.message}. Use a recent Chrome (or Safari 16.4 or later).</div>`); });
 </script>
 </body>
 </html>

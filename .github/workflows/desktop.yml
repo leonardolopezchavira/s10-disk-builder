@@ -1,4 +1,4 @@
-# Builds the macOS app (.dmg) for each change to the app on main, so it can be tested before a release.
+# Builds the macOS app (.dmg, Tauri) for each change to the app on main, so it can be tested before a release.
 # The .dmg is kept for 14 days under the workflow run, in "Artifacts".
 name: Desktop app
 
@@ -23,25 +23,37 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
 
+      - name: Rust targets for a universal app
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
       - name: Build the macOS app (.dmg)
         working-directory: desktop
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          VERSION: ""
         run: |
           npm ci
+          node -e "const f='src-tauri/tauri.conf.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.version=process.env.VERSION||c.version;fs.writeFileSync(f,JSON.stringify(c,null,2))"
           npm run dist
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "out/S10_Disk_Builder-$V.dmg"
 
       - name: Check the app
         working-directory: desktop
         run: |
-          ls -l dist/*.dmg
-          APP="dist/mac-universal/S-10 Disk Builder.app"
-          lipo -archs "$APP/Contents/MacOS/S-10 Disk Builder"
+          ls -l out/*.dmg
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/S-10 Disk Builder.app"
+          du -sh "$APP"
+          lipo -archs "$APP/Contents/MacOS/s10-disk-builder"
           codesign -dv "$APP" 2>&1 | head -5
-          npx --yes @electron/asar list "$APP/Contents/Resources/app.asar" | grep -x "/app/index.html"
+          plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|LSMinimumSystemVersion"
 
       - uses: actions/upload-artifact@v4
         with:
           name: S10_Disk_Builder-dmg
-          path: desktop/dist/*.dmg
+          path: desktop/out/*.dmg
           retention-days: 14

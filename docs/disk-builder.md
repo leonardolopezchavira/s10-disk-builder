@@ -4,18 +4,28 @@
 
 The app is also live at https://leonardolopezchavira.github.io/s10-disk-builder/.
 
-The Mac app (`desktop/`) shows the same `app/index.html` in an Electron window. It has these differences from the Chrome version:
+The Mac app (`desktop/`) shows the same `app/index.html` in a Tauri window. Tauri uses the WebKit engine of macOS (the Safari engine), thus the app is small. The Mac app has these differences from the Chrome version:
 - It does not need Chrome or an internet connection.
 - It saves downloads in the **Downloads** folder without a dialog. If a file with the same name is there, it adds a number to the name, for example `DSKA0000 (1).QD`.
-- It opens links to web pages in your default browser.
+- After each save, a message shows the file name and a **Show in Finder** button.
+- Error messages show at the bottom of the window, not in a dialog box.
+- The **Help** menu opens the Downloads folder, the GitHub project and these notes.
+
+The page finds the Mac app through `window.__TAURI__`. Only two functions are different: `download()` sends the file to the app command `save_download`, and `say()` shows a message in place of `alert()`. All other code is the same as in the browser.
+
+> **Note:** The Mac app needs macOS 13.3 or later. The page uses `DecompressionStream`, which WebKit has from Safari 16.4 (macOS 13.3).
 
 To run the Mac app from the source code:
-1. Install Node.js 22 or later.
+1. Install Node.js 22 or later and Rust (https://rustup.rs).
 2. Go to the `desktop/` folder.
 3. Type `npm install`.
-4. Type `npm start`.
+4. Type `npm run dev`.
 
-To make the `.dmg` file on a Mac, type `npm run dist`. The file goes to `desktop/dist/`.
+To make the `.dmg` file on a Mac:
+1. Type `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+2. Type `npm run dist`.
+
+The file goes to `desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/`. To make the app icons again from `desktop/build/icon.png`, type `npm run icons`.
 
 ## Functions
 
@@ -137,6 +147,7 @@ For each sound, the app shows the name, the source, the structure and the number
   - Loop search results: a static organ tone gives a 500 ms loop. A vibrato tone gives an 800 ms loop (4 vibrato cycles). A tone that decays gives shorter loops near the end.
 - Interface test (jsdom): the app loads 3 WAV files. It finds the roots from the pitch and the file names. It sets the split points. It builds 4 disks and reads them again correctly, at 30 kHz and at 15 kHz.
 - Layout test (Chrome): no text goes outside its card at window widths from 420 px to 1600 px.
+- WebKit test (the Tauri app on Linux, WebKitGTK): the app loads 2 WAV files, finds the roots, builds an A/B set and saves a disk through `save_download`. The Python reader shows that the disk is correct. Audio buffers at 15 kHz and 30 kHz, the Library, the messages and light mode also operate correctly.
 
 ## Tests on the S-10
 - Sysex conversion of Roland L-series sounds (X1 to X4, 2026-12-18):

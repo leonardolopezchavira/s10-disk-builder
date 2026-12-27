@@ -1,6 +1,6 @@
 # Builds a GitHub release of the S-10 Disk Builder with two downloads attached:
 #   S10_Disk_Builder.html        the web app (opens in Chrome, works offline)
-#   S10_Disk_Builder-<v>.dmg     the macOS app (Electron, universal: Apple silicon and Intel)
+#   S10_Disk_Builder-<v>.dmg     the macOS app (Tauri, universal: Apple silicon and Intel)
 #
 # Two ways to use it:
 #  1. Actions tab -> "Release" -> Run workflow -> type the version (e.g. 0.6.0).
@@ -93,19 +93,38 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
 
+      - name: Rust targets for a universal app
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
       - name: Build the macOS app (.dmg)
         working-directory: desktop
         env:
-          TAG: ${{ needs.release.outputs.tag }}
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          VERSION: ${{ needs.release.outputs.tag }}
         run: |
           npm ci
-          npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+          node -e "const f='src-tauri/tauri.conf.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.version=(process.env.VERSION||c.version).replace(/^v/,'');fs.writeFileSync(f,JSON.stringify(c,null,2))"
           npm run dist
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "out/S10_Disk_Builder-$V.dmg"
+
+      - name: Check the app
+        working-directory: desktop
+        run: |
+          ls -l out/*.dmg
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/S-10 Disk Builder.app"
+          du -sh "$APP"
+          lipo -archs "$APP/Contents/MacOS/s10-disk-builder"
+          codesign -dv "$APP" 2>&1 | head -5
+          plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|LSMinimumSystemVersion"
 
       - name: Attach the .dmg to the release
         working-directory: desktop
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}
-        run: gh release upload "$TAG" dist/*.dmg --clobber
+        run: gh release upload "$TAG" out/*.dmg --clobber

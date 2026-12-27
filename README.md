@@ -18,7 +18,7 @@ The Mac app and the HTML file operate offline.
 
 ## Install the Mac app
 
-The Mac app operates on Apple silicon and Intel Macs.
+The Mac app operates on Apple silicon and Intel Macs with macOS 13.3 (Ventura) or later. The download is small (approximately 5 MB), because the app uses the WebKit engine that is part of macOS.
 
 1. Open the `.dmg` file.
 2. Drag **S-10 Disk Builder** to the **Applications** folder.
@@ -33,7 +33,7 @@ The Mac app operates on Apple silicon and Intel Macs.
 >
 > You do this one time only. On macOS 14 and earlier, you can also right-click the app and select **Open**.
 
-The Mac app saves all downloads (disks, zip files, `.syx` and WAV files) in your **Downloads** folder. To open this folder, select **Help → Show Downloads Folder**.
+The Mac app saves all downloads (disks, zip files, `.syx` and WAV files) in your **Downloads** folder. After each save, a message shows the file name. Click **Show in Finder** in the message to see the file. To open the folder, select **Help → Show Downloads Folder**.
 
 ## Make a set of disks
 
@@ -65,7 +65,7 @@ For more data, refer to [docs/disk-builder.md](docs/disk-builder.md).
 | Path | Contents |
 |---|---|
 | `app/` | The Disk Builder web app (one self-contained HTML file) |
-| `desktop/` | The Mac app: an Electron window that shows `app/index.html` |
+| `desktop/` | The Mac app: a Tauri window that shows `app/index.html` |
 | `tools/rolandqd.py` | Python reader and writer for S-10 `.qd` images, with a small command-line tool (`info`, `wav`) |
 | `tools/s10syx.py` | Python tool that reads S-10 `.syx` and `.mid` sound files and converts them to exact `.qd` images (`info`, `toqd`) |
 | `tools/make_templates.py` | Makes the S-10 template disks that the app contains |
@@ -96,7 +96,7 @@ We tested the app on a Roland S-10 with a Gotek. The Gotek has Quick Disk firmwa
 - **HxC QuickDisk Toolkit** by Jean-François Del Nero ([jfdelnero/HXCFE_QuickDisk_Toolkit](https://github.com/jfdelnero/HXCFE_QuickDisk_Toolkit), GPL v2 or later). This toolkit was the reference for the `.qd` container, the MFM encoding, the sync words and the CRC. This project has its own code. Its sample packing and parameter map correct and extend the Roland notes of the toolkit.
 - **FlashFloppy** by Keir Fraser: the Quick Disk firmware for the Gotek.
 - The loop search uses ideas from [LoopAuditioneer](https://github.com/GrandOrgue/LoopAuditioneer), [Loopino](https://github.com/brummer10/Loopino), [LoopSeek](https://loopseek.app/), [aloop](https://github.com/brummer10/aloop), [LoopMyWav](https://github.com/ecashin/LoopMyWav) and [PyMusicLooper](https://github.com/arkrow/PyMusicLooper).
-- The Mac app uses [Electron](https://www.electronjs.org/) and [electron-builder](https://www.electron.build/) (MIT License).
+- The Mac app uses [Tauri](https://tauri.app/) (MIT or Apache-2.0 License).
 - Interface font: [Michroma](https://github.com/googlefonts/Michroma-font) by The Michroma Project Authors, SIL Open Font License 1.1 (`app/fonts/Michroma-OFL.txt`). The app contains this font.
 - We compared the S-10 sysex address map with the S-10 web editor of Espen Kraft and the S-10 Manager technical notes (sgroup.ca).
 
