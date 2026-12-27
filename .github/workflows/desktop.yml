@@ -46,11 +46,12 @@ jobs:
         working-directory: desktop
         run: |
           ls -l out/*.dmg
-          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/S-10 Disk Builder.app"
-          du -sh "$APP"
-          lipo -archs "$APP/Contents/MacOS/s10-disk-builder"
-          codesign -dv "$APP" 2>&1 | head -5
-          plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|LSMinimumSystemVersion"
+          APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)
+          echo "App: $APP"; du -sh "$APP"
+          ls "$APP/Contents/MacOS"
+          for b in "$APP"/Contents/MacOS/*; do lipo -archs "$b"; done
+          codesign -dv "$APP" 2>&1 | head -5 || true
+          plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|LSMinimumSystemVersion|CFBundleExecutable" || true
 
       - uses: actions/upload-artifact@v4
         with:

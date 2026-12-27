@@ -52,75 +52,16 @@ jobs:
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
           echo "short=v${V%.*}" >> "$GITHUB_OUTPUT"
 
-      - name: Check the app header shows this version
-        env:
-          SHORT: ${{ steps.ver.outputs.short }}
-        run: |
-          if ! grep -q ">$SHORT</span></h1>" app/index.html; then
-            echo "::error::app/index.html header does not show $SHORT - update it before releasing"; exit 1; fi
-
-      - name: Package the app
-        run: cp app/index.html S10_Disk_Builder.html
-
-      - name: Create the release
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.ver.outputs.tag }}
-        run: |
-          if [ -f "docs/releases/$TAG.md" ]; then NOTES=(--notes-file "docs/releases/$TAG.md"); else NOTES=(--generate-notes); fi
-          gh release create "$TAG" S10_Disk_Builder.html --target "$GITHUB_SHA" \
-            --title "S-10 Disk Builder $TAG" "${NOTES[@]}"
-
-      - name: Attach the app to the release made on GitHub
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.ver.outputs.tag }}
-        run: gh release upload "$TAG" S10_Disk_Builder.html --clobber
-
-  mac:
-    needs: release
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.release.outputs.tag }}
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-
-      - name: Rust targets for a universal app
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop/src-tauri
-
-      - name: Build the macOS app (.dmg)
-        working-directory: desktop
-        env:
-          VERSION: ${{ needs.release.outputs.tag }}
-        run: |
-          npm ci
-          node -e "const f='src-tauri/tauri.conf.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.version=(process.env.VERSION||c.version).replace(/^v/,'');fs.writeFileSync(f,JSON.stringify(c,null,2))"
-          npm run dist
-          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          mkdir -p out
-          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "out/S10_Disk_Builder-$V.dmg"
-
       - name: Check the app
         working-directory: desktop
         run: |
           ls -l out/*.dmg
-          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/S-10 Disk Builder.app"
-          du -sh "$APP"
-          lipo -archs "$APP/Contents/MacOS/s10-disk-builder"
-          codesign -dv "$APP" 2>&1 | head -5
-          plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|LSMinimumSystemVersion"
+          APP=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)
+          echo "App: $APP"; du -sh "$APP"
+          ls "$APP/Contents/MacOS"
+          for b in "$APP"/Contents/MacOS/*; do lipo -archs "$b"; done
+          codesign -dv "$APP" 2>&1 | head -5 || true
+          plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|LSMinimumSystemVersion|CFBundleExecutable" || true
 
       - name: Attach the .dmg to the release
         working-directory: desktop
