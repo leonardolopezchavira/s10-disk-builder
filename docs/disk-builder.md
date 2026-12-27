@@ -1,4 +1,4 @@
-# S-10 Disk Builder (app): v0.5
+# S-10 Disk Builder (app): v0.6
 
 `app/index.html` is one HTML file for Chrome. It operates offline. It does not need an installation, a server or MIDI. It makes `.qd` disk images. You copy these images to the USB stick of the Gotek.
 
@@ -163,7 +163,7 @@ For each sound, the app shows the name, the source, the structure and the number
 - Long-sample AB and ABCD sets, one-shot and looped (W4b, W5b, W7).
 - 15 kHz with a real long sample: "PAINVRS", 4-disk ABCD, 8.7 s (2026-12-18).
 
-## Known limits (v0.5)
+## Known limits (v0.6)
 - The keyboard preview does not apply the envelope, the vibrato or the tuning. It plays the sample and its loop only.
 - You cannot drag loop points on the waveform. In the builder, use the loop candidates and the start and end buttons. In the Library, the app keeps the loop points from the file.
 - The maximum loop length is 65,535 samples. The S-10 can use longer loops, but we did not find the extra address bit.

@@ -1,7 +1,7 @@
 {
   "name": "s10-disk-builder-desktop",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Mac app for the S-10 Disk Builder (Tauri). It shows ../app/index.html in a native window.",
   "license": "GPL-3.0-or-later",
   "scripts": {
